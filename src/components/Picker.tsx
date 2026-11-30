@@ -1,7 +1,7 @@
 // Release picker: what the sources offer for one episode, best first by the
 // user's language/resolution preferences.
 
-import { AlertTriangle, Captions, Copy, History, Play, Rss, RotateCcw, Sprout, Volume2, X } from "lucide-react";
+import { AlertTriangle, Captions, Copy, HardDriveDownload, History, Play, Rss, RotateCcw, Sprout, Volume2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as resume from "../resume";
 import { inTauri } from "../discord";
@@ -31,7 +31,7 @@ function Badge(props: { children: ReactNode; strong?: boolean; title?: string })
   );
 }
 
-function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy: () => void }) {
+function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy: () => void; onDownload?: () => void }) {
   const { r } = props;
   const p = r.parsed;
   const subs = p.raw ? "RAW" : p.subs.length ? p.subs.map(langShort).join("·") : "?";
@@ -65,6 +65,15 @@ function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy:
           <span>{props.sourceName}</span>
         </p>
       </div>
+      {props.onDownload && (
+        <button
+          onClick={props.onDownload}
+          title={t("Descargar para ver sin conexión")}
+          className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-panel hover:text-accent"
+        >
+          <HardDriveDownload size={17} />
+        </button>
+      )}
       <button
         onClick={props.onCopy}
         title={t("Copiar enlace magnet")}
@@ -92,6 +101,8 @@ export function Picker(props: {
   onPlay: (r: Ranked | null, start: number | null) => void;
   onSettings: () => void;
   notify: (text: string) => void;
+  /** queue this release for offline viewing */
+  onDownload?: (r: Ranked) => void;
 }) {
   const { media, episode } = props.target;
   const enabled = props.sources.filter((s) => s.enabled);
@@ -194,6 +205,7 @@ export function Picker(props: {
               r={r}
               sourceName={nameOf(r.source)}
               onPlay={() => play(r)}
+              onDownload={props.onDownload && (r.magnet || r.torrentUrl) ? () => props.onDownload!(r) : undefined}
               onCopy={() => copy(r)}
             />
           ))

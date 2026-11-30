@@ -63,19 +63,25 @@ pub struct EngineSettings {
     pub upnp: bool,
 }
 
+/// Where episodes are downloaded: the user's folder, else the app's cache.
+fn download_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
+    Ok(match s.download_dir.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        Some(d) => PathBuf::from(d),
+        None => app.path().app_cache_dir().map_err(|e| e.to_string())?.join("downloads"),
+    })
+}
+
 async fn engine<'a>(app: &AppHandle, p: &'a Player, s: &EngineSettings) -> Result<&'a Engine, String> {
     p.engine
         .get_or_try_init(|| async {
-            let dir = match s.download_dir.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
-                Some(d) => PathBuf::from(d),
-                None => app.path().app_cache_dir().map_err(|e| e.to_string())?.join("downloads"),
-            };
+            let dir = download_dir(app, s)?;
             let o = EngineOptions {
                 down_kib: s.download_kib,
                 up_kib: s.upload_kib,
                 incoming: s.incoming,
                 upnp: s.incoming && s.upnp,
                 peer_limit: None,
+                state_dir: app.path().app_data_dir().ok().map(|d| d.join("engine")),
             };
             Engine::start(dir, o).await.map_err(|e| format!("no se pudo iniciar el motor torrent: {e}"))
         })
@@ -102,6 +108,50 @@ pub async fn play_open(
 pub async fn play_status(player: State<'_, Player>, id: usize, file_idx: usize) -> Result<Status, String> {
     let e = player.engine.get().ok_or("el motor torrent no está iniciado")?;
     e.status(id, file_idx).map_err(|e| e.to_string())
+}
+
+/// Pauses or resumes a torrent of the download queue.
+#[tauri::command]
+pub async fn engine_pause(player: State<'_, Player>, id: usize, paused: bool) -> Result<(), String> {
+    let e = player.engine.get().ok_or("el motor torrent no está iniciado")?;
+    e.set_paused(id, paused).await.map_err(|e| e.to_string())
+}
+
+/// Size of a downloaded episode on disk, or None when it is gone (moved,
+/// deleted by hand): the downloads list checks its files with this.
+#[tauri::command]
+pub fn local_file(path: String) -> Option<u64> {
+    let m = std::fs::metadata(&path).ok()?;
+    m.is_file().then(|| m.len())
+}
+
+/// Deletes a downloaded episode that is no longer in the engine. Only files
+/// inside the download folder can be deleted this way.
+#[tauri::command]
+pub fn local_delete(app: AppHandle, path: String, settings: EngineSettings) -> Result<(), String> {
+    let dir = download_dir(&app, &settings)?.canonicalize().map_err(|e| e.to_string())?;
+    let file = match PathBuf::from(&path).canonicalize() {
+        Ok(f) => f,
+        Err(_) => return Ok(()), // already gone
+    };
+    if !file.starts_with(&dir) || !file.is_file() {
+        return Err("solo se pueden borrar episodios de la carpeta de descargas".into());
+    }
+    std::fs::remove_file(&file).map_err(|e| e.to_string())?;
+    // an empty folder left by a pack goes too
+    if let Some(parent) = file.parent().filter(|p| *p != dir) {
+        let _ = std::fs::remove_dir(parent);
+    }
+    Ok(())
+}
+
+/// Video files mpv may open from disk (downloaded episodes).
+fn local_video(url: &str) -> bool {
+    const EXT: &[&str] = &["mkv", "mp4", "avi", "webm", "m4v", "mov", "ts", "wmv", "flv"];
+    let p = std::path::Path::new(url);
+    p.is_absolute()
+        && p.is_file()
+        && p.extension().and_then(|e| e.to_str()).is_some_and(|e| EXT.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 /// Applies new speed limits to the running engine (no-op before it starts:
@@ -219,7 +269,7 @@ fn ipc_path() -> String {
 /// goes away, and every mpv event / property change as `mpv`.
 #[tauri::command]
 pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: LaunchArgs) -> Result<Launched, String> {
-    if !(args.url.starts_with("http://") || args.url.starts_with("https://")) {
+    if !(args.url.starts_with("http://") || args.url.starts_with("https://") || local_video(&args.url)) {
         return Err("URL no válida".into());
     }
     stop_mpv(&app, &player);

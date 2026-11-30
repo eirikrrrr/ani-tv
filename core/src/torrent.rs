@@ -10,7 +10,7 @@
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
-use std::path::PathBuf;
+use std::path::{Path as FsPath, PathBuf};
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -21,7 +21,8 @@ use axum::routing::get;
 use axum::Router;
 use librqbit::api::TorrentIdOrHash;
 use librqbit::limits::LimitsConfig;
-use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, ManagedTorrent, Session, SessionOptions};
+use librqbit::dht::DhtPersistenceConfig;
+use librqbit::{AddTorrent, AddTorrentOptions, AddTorrentResponse, DhtSessionConfig, Magnet, ManagedTorrent, Session, SessionOptions};
 use serde::Serialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
@@ -158,6 +159,10 @@ pub struct Opened {
     /// the link was a video, not a torrent: `url` is that link and there is
     /// nothing to download (id/file_idx mean nothing)
     pub direct: bool,
+    /// where the file is (or will be) on disk; None for direct links
+    pub path: Option<String>,
+    /// the torrent's info hash (hex), to recognise it later
+    pub info_hash: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -191,6 +196,43 @@ pub struct Engine {
     session: Arc<Session>,
     addr: SocketAddr,
     token: Arc<String>,
+    /// .torrent files of what was opened before (by info hash): a magnet
+    /// seen once opens at once next time, without asking the network
+    meta_dir: Option<PathBuf>,
+}
+
+/// .torrent files kept in the metadata cache; the oldest go first.
+const META_CACHE_FILES: usize = 600;
+
+/// The info hash of a magnet link, as lowercase hex.
+pub fn magnet_hash(magnet: &str) -> Option<String> {
+    Magnet::parse(magnet).ok()?.as_id20().map(|h| h.as_string())
+}
+
+fn cache_read(dir: &FsPath, hash: &str) -> Option<Vec<u8>> {
+    let b = std::fs::read(dir.join(format!("{hash}.torrent"))).ok()?;
+    (b.first() == Some(&b'd')).then_some(b)
+}
+
+fn cache_write(dir: &FsPath, hash: &str, bytes: &[u8]) {
+    let path = dir.join(format!("{hash}.torrent"));
+    if path.exists() || std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    let _ = std::fs::write(&path, bytes);
+    // keep the cache bounded
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = rd
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().extension().is_some_and(|x| x == "torrent"))
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .collect();
+    if files.len() > META_CACHE_FILES {
+        files.sort();
+        for (_, p) in files.iter().take(files.len() - META_CACHE_FILES) {
+            let _ = std::fs::remove_file(p);
+        }
+    }
 }
 
 /// How the engine uses the network. Limits are KiB/s; None = no limit and
@@ -207,6 +249,9 @@ pub struct EngineOptions {
     pub upnp: bool,
     /// connections per torrent (librqbit's default is 128)
     pub peer_limit: Option<usize>,
+    /// the app's data folder: DHT state (known nodes, so the next start finds
+    /// peers fast) and the .torrent cache live here; None = librqbit defaults
+    pub state_dir: Option<PathBuf>,
 }
 
 fn bps(kib: Option<u32>) -> Option<NonZeroU32> {
@@ -231,8 +276,18 @@ impl Engine {
                 ..Default::default()
             }),
             peer_limit: o.peer_limit,
+            dht: Some(DhtSessionConfig {
+                persistence: Some(DhtPersistenceConfig {
+                    dump_interval: Some(std::time::Duration::from_secs(30)),
+                    config_filename: o.state_dir.as_ref().map(|d| d.join("dht.json")),
+                }),
+                ..Default::default()
+            }),
             ..Default::default()
         };
+        if let Some(d) = &o.state_dir {
+            let _ = std::fs::create_dir_all(d);
+        }
         let session = Session::new_with_opts(dir, opts).await?;
         let token = Arc::new(random_token());
         let state = ServerState { session: session.clone(), token: token.clone() };
@@ -242,7 +297,8 @@ impl Engine {
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
-        Ok(Engine { session, addr, token })
+        let meta_dir = o.state_dir.map(|d| d.join("torrents"));
+        Ok(Engine { session, addr, token, meta_dir })
     }
 
     /// Tries each source in turn (a .torrent link, a magnet…) and returns
@@ -279,12 +335,21 @@ impl Engine {
                         file_len: len.unwrap_or(0),
                         url: source.to_string(),
                         direct: true,
+                        path: None,
+                        info_hash: None,
                     });
                 }
                 Link::Other(why) => anyhow::bail!("{why}"),
             }
         } else if source.starts_with("magnet:") {
-            AddTorrent::from_url(source)
+            // seen before: the cached .torrent skips the metadata exchange
+            match (magnet_hash(source), &self.meta_dir) {
+                (Some(h), Some(dir)) => match cache_read(dir, &h) {
+                    Some(bytes) => AddTorrent::from_bytes(bytes),
+                    None => AddTorrent::from_url(source),
+                },
+                _ => AddTorrent::from_url(source),
+            }
         } else {
             anyhow::bail!("enlace no soportado");
         };
@@ -293,15 +358,16 @@ impl Engine {
         // bounded so a torrent nobody seeds fails instead of waiting forever
         let added = tokio::time::timeout(OPEN_TIMEOUT, async {
             let resp = self.session.add_torrent(add, Some(opts)).await?;
-            let (id, handle) = match resp {
-                AddTorrentResponse::Added(id, h) | AddTorrentResponse::AlreadyManaged(id, h) => (id, h),
+            let (id, handle, already) = match resp {
+                AddTorrentResponse::Added(id, h) => (id, h, false),
+                AddTorrentResponse::AlreadyManaged(id, h) => (id, h, true),
                 AddTorrentResponse::ListOnly(_) => anyhow::bail!("respuesta inesperada del motor torrent"),
             };
             handle.wait_until_initialized().await?;
-            Ok((id, handle))
+            Ok((id, handle, already))
         })
         .await;
-        let (id, handle) = match added {
+        let (id, handle, already) = match added {
             Ok(r) => r?,
             Err(_) => anyhow::bail!(
                 "nadie comparte este torrent ahora mismo (sin peers tras {} s); prueba otro resultado",
@@ -311,12 +377,25 @@ impl Engine {
         let files: Vec<(String, u64)> = handle.with_metadata(|m| {
             m.file_infos.iter().map(|f| (f.relative_filename.to_string_lossy().into_owned(), f.len)).collect()
         })?;
+        let hash = handle.info_hash().as_string();
+        if let Some(dir) = &self.meta_dir {
+            if let Ok(bytes) = handle.with_metadata(|m| m.torrent_bytes.clone()) {
+                cache_write(dir, &hash, &bytes);
+            }
+        }
         let idx = choose_file(&files, file_idx, episode).ok_or_else(|| anyhow::anyhow!("el torrent no tiene archivos"))?;
-        self.session.update_only_files(&handle, &HashSet::from([idx])).await?;
+        // the same torrent may already be downloading another file (a pack
+        // in the download queue): keep that one selected too
+        let mut keep = HashSet::from([idx]);
+        if already {
+            keep.extend(handle.only_files().unwrap_or_default());
+        }
+        self.session.update_only_files(&handle, &keep).await?;
         if handle.is_paused() {
             self.session.unpause(&handle).await?;
         }
         let (name, len) = files[idx].clone();
+        let path = handle.output_folder().join(&name).to_string_lossy().into_owned();
         let leaf = name.rsplit(['/', '\\']).next().unwrap_or(&name).to_string();
         let enc: String = url::form_urlencoded::byte_serialize(leaf.as_bytes()).collect::<String>().replace('+', "%20");
         Ok(Opened {
@@ -326,7 +405,19 @@ impl Engine {
             file_len: len,
             url: format!("http://{}/s/{}/{id}/{idx}/{enc}", self.addr, self.token),
             direct: false,
+            path: Some(path),
+            info_hash: Some(hash),
         })
+    }
+
+    /// Pauses or resumes a torrent (the download queue).
+    pub async fn set_paused(&self, id: usize, paused: bool) -> anyhow::Result<()> {
+        let h = self.handle(id)?;
+        match (paused, h.is_paused()) {
+            (true, false) => self.session.pause(&h).await,
+            (false, true) => self.session.unpause(&h).await,
+            _ => Ok(()),
+        }
     }
 
     /// Changes the speed limits of the running session.

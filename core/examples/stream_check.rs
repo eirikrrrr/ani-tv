@@ -15,9 +15,13 @@ async fn main() -> anyhow::Result<()> {
     let dir = args.next().unwrap_or_else(|| std::env::temp_dir().join("anime-tv-check").display().to_string());
 
     let t0 = Instant::now();
-    let engine = Engine::start(dir.into(), EngineOptions { up_kib: Some(64), ..Default::default() }).await?;
+    // STATE_DIR=… keeps the DHT state and the .torrent cache (a second run
+    // with the same magnet then opens without the metadata exchange)
+    let state_dir = std::env::var_os("STATE_DIR").map(Into::into);
+    let engine = Engine::start(dir.into(), EngineOptions { up_kib: Some(64), state_dir, ..Default::default() }).await?;
     let o = engine.open(&source, None, None).await?;
     println!("[{:>5.1}s] opened: {} ({} MiB) -> {}", t0.elapsed().as_secs_f32(), o.file_name, o.file_len >> 20, o.url);
+    println!("        on disk: {:?}  info hash: {:?}", o.path, o.info_hash);
 
     loop {
         let s = engine.status(o.id, o.file_idx)?;

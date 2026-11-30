@@ -2,10 +2,11 @@
 // and the "now watching" bar.
 
 import {
-  ArrowLeft, Check, ChevronDown, ChevronUp, Flame, Heart, Info, Pause, Play, SkipBack, SkipForward, Star, ListPlus,
+  ArrowLeft, Check, ChevronDown, ChevronUp, Flame, Heart, Info, Pause, Play, SkipBack, SkipForward, Star, ListPlus, HardDriveDownload, ArrowDownToLine,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fraction, usePositions, WATCHED_AT } from "../resume";
+import type { OfflineState } from "../offline";
 import { availableEpisodes, byId, formatLabel, genreLabel, type Media } from "../anilist";
 import type { DiscordStatus } from "../discord";
 import type { Saved } from "../store";
@@ -272,6 +273,8 @@ export function Details(props: {
   onBack: () => void;
   onWatch: (m: Media, ep: number) => void;
   onFavorite: (m: Media) => void;
+  /** where an episode is in the download list, if it is */
+  offlineState?: (ep: number) => OfflineState | null;
 }) {
   const [m, setM] = useState<Media | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -367,6 +370,7 @@ export function Details(props: {
             const playing = props.current === ep;
             const seen = ep < props.watchedUpTo;
             const part = left(ep);
+            const off = props.offlineState?.(ep) ?? null;
             return (
               <button
                 key={ep}
@@ -382,7 +386,11 @@ export function Details(props: {
                   playing ? "bg-accent text-white" : "bg-panel hover:bg-panel-2"
                 }`}
               >
-                <span className={seen && !playing ? "text-muted" : ""}>EP {ep}</span>
+                <span className={`flex items-center gap-1.5 ${seen && !playing ? "text-muted" : ""}`}>
+                  EP {ep}
+                  {off === "done" && <HardDriveDownload size={13} className={playing ? "" : "text-accent"} aria-label={t("Descargado")} />}
+                  {(off === "downloading" || off === "queued") && <ArrowDownToLine size={13} className="animate-pulse text-muted" aria-label={t("Descargando")} />}
+                </span>
                 {playing ? <Play size={14} fill="currentColor" /> : seen ? <Check size={15} className="text-muted" /> : null}
                 {part > 0 && !playing && (
                   <span className="absolute inset-x-0 bottom-0 h-1 bg-line">

@@ -13,6 +13,9 @@ export type Opened = {
   url: string;
   /** the link was a video, not a torrent: nothing to download */
   direct: boolean;
+  /** the file on disk (torrents only) */
+  path: string | null;
+  infoHash: string | null;
 };
 export type EngineStatus = {
   state: string;
@@ -56,6 +59,8 @@ export type DownloadSettings = {
   upnp: boolean;
   /** when the user agreed to share (ISO date); null = not agreed */
   consent: string | null;
+  /** download queue: episodes downloading at once */
+  offlineAtOnce: number;
 };
 export const DEFAULT_DOWNLOADS: DownloadSettings = {
   dir: "",
@@ -66,6 +71,7 @@ export const DEFAULT_DOWNLOADS: DownloadSettings = {
   incoming: false,
   upnp: false,
   consent: null,
+  offlineAtOnce: 2,
 };
 /** Settings saved by older versions lack the new fields. */
 export const normalizeDownloads = (s: Partial<DownloadSettings> | null | undefined): DownloadSettings => ({
@@ -96,8 +102,11 @@ const engineSettings = (s: DownloadSettings) => ({
   upnp: sharingAllowed(s) && s.incoming && s.upnp,
 });
 
-export const open = (sources: string[], fileIdx: number | null, episode: number | null, s: DownloadSettings) =>
-  call<Opened>("play_open", { sources, fileIdx, episode, settings: engineSettings(s) });
+export async function open(sources: string[], fileIdx: number | null, episode: number | null, s: DownloadSettings) {
+  const o = await call<Opened>("play_open", { sources, fileIdx, episode, settings: engineSettings(s) });
+  if (!o.direct) opened.set(o.id, o.path);
+  return o;
+}
 
 /** New speed limits for the running engine. */
 export const limits = (downloadKib: number | null, uploadKib: number | null) =>
@@ -106,7 +115,29 @@ export const engineStarted = () => call<boolean>("engine_started").catch(() => f
 
 export const status = (id: number, fileIdx: number) => call<EngineStatus>("play_status", { id, fileIdx });
 
-export const close = (id: number, deleteFiles: boolean) => call<void>("play_close", { id, deleteFiles });
+// Downloads (offline.ts) pin their torrents: the player and sharing leave
+// them alone, and never delete a file the download list keeps.
+const pinned = new Map<number, string | null>();
+const keptFiles = new Set<string>();
+export const pin = (id: number, path: string | null) => {
+  pinned.set(id, path);
+  if (path) keptFiles.add(path);
+};
+export const unpin = (id: number) => pinned.delete(id);
+/** Files of the download list (finished ones too). */
+export const keepFiles = (paths: string[]) => {
+  keptFiles.clear();
+  paths.forEach((p) => keptFiles.add(p));
+};
+const opened = new Map<number, string | null>();
+
+/** Stops a torrent. `force`: also one the download list pinned. */
+export async function close(id: number, deleteFiles: boolean, force = false) {
+  if (!force && pinned.has(id)) return;
+  const path = opened.get(id);
+  opened.delete(id);
+  await call<void>("play_close", { id, deleteFiles: deleteFiles && !(path && keptFiles.has(path)) });
+}
 
 /** What the embedded player's controls show. */
 export type PlayerInfo = {

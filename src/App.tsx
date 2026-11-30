@@ -21,6 +21,8 @@ import * as discord from "./discord";
 import { DEFAULT_CATALOGS, DEFAULT_PREFS, type Catalog, type Prefs, type Ranked, type Source } from "./sources";
 import { DEFAULT_LOOK, DEFAULT_PLAYBACK, toSaved, useStored, type DiscordSettings, type Look, type Playback, type Progress, type Saved, type Theme } from "./store";
 import * as resume from "./resume";
+import { offlineRanked, toOfflineRelease, useOffline } from "./offline";
+import { search as searchSources } from "./sources";
 import { t } from "./i18n";
 
 const CATEGORIES: { id: string; label: string; badge: string; q: ListQuery }[] = [
@@ -52,6 +54,21 @@ export default function App() {
   const [storedDownloads, setDownloads] = useStored<DownloadSettings>("downloads", DEFAULT_DOWNLOADS);
   const downloads = useMemo(() => normalizeDownloads(storedDownloads), [storedDownloads]);
   const seeding = useSeeding(downloads);
+  // download queue: an episode queued without a release gets the same group
+  // as last time, else the best match for the user's languages
+  const resolveRelease = useCallback(
+    async (m: Saved, episode: number) => {
+      const enabled = sources.filter((x) => x.enabled);
+      if (enabled.length === 0) return null;
+      const titles = [m.romaji, m.title].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+      const isMovie = m.format === "MOVIE" || m.episodes === 1;
+      const res = await searchSources(enabled, { titles, episode: isMovie ? null : episode, season: null, anilistId: m.id, movie: isMovie }, prefs);
+      const best = resume.bestFor(res.results.filter((r) => r.magnet || r.torrentUrl), resume.releasePickOf(m.id));
+      return best ? toOfflineRelease(best) : null;
+    },
+    [sources, prefs],
+  );
+  const offline = useOffline(downloads, resolveRelease);
   const [session, setSession] = useState<{ target: PickTarget; release: Ranked; key: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -187,8 +204,16 @@ export default function App() {
   // (`auto`: it picks the release on its own, for the next episode)
   const choose = (m: Media | Saved, episode?: number, start?: number | null, auto = false) => {
     const s: Saved = "description" in m ? toSaved(m) : m;
-    setPick({ media: s, episode: episode ?? progressOf(m.id)?.episode ?? 1, start: start ?? null, auto });
+    const ep = episode ?? progressOf(m.id)?.episode ?? 1;
+    // downloaded: straight from disk, no search, works without internet
+    const local = offline.ready(s.id, ep);
+    if (local) {
+      setSession({ target: { media: s, episode: ep, start: start ?? null }, release: offlineRanked(local), key: Date.now() });
+      return;
+    }
+    setPick({ media: s, episode: ep, start: start ?? null, auto });
   };
+  const download = (eps: { media: Saved; episode: number }[]) => offline.add(eps);
   /** passed ~90%: the series continues at the next episode */
   const markWatched = (m: Saved, episode: number) => {
     const next = !m.episodes || episode < m.episodes ? episode + 1 : episode;
@@ -351,7 +376,7 @@ export default function App() {
       content = <StatsView onOpen={openDetail} notify={notify} />;
       break;
     case "downloads":
-      content = <DownloadsView settings={downloads} onSettings={setDownloads} seeding={seeding} />;
+      content = <DownloadsView settings={downloads} onSettings={setDownloads} seeding={seeding} offline={offline} onPlay={(m, ep) => choose(m, ep)} onOpen={openDetail} />;
       break;
     case "addons":
       content = <AddonsView sources={sources} onSources={setSources} catalogs={catalogs} onCatalogs={setCatalogs} notify={notify} />;
@@ -396,6 +421,7 @@ export default function App() {
           onWatch={(m, ep) => choose(m, ep)}
           onFavorite={toggleFavorite}
           onMenu={(m, eps, at) => setMenu({ target: eps.map((episode) => ({ media: toSaved(m), episode })), at })}
+          offlineState={(ep) => offline.items.find((x) => x.media.id === view.id && x.episode === ep)?.state ?? null}
         />
       );
       break;
@@ -469,6 +495,11 @@ export default function App() {
           prefs={prefs}
           onClose={() => setPick(null)}
           onPlay={onPicked}
+          onDownload={(r) => {
+            const n = offline.add([{ media: pick.media, episode: pick.episode, release: r }]);
+            resume.rememberRelease(pick.media.id, r);
+            notify(n ? t("Episodio añadido a Descargas") : t("Ya está en Descargas"));
+          }}
           onSettings={() => {
             setPick(null);
             go({ kind: "settings" });
@@ -534,6 +565,7 @@ export default function App() {
           library={library}
           fromPlaylist={menu.fromPlaylist}
           onPlay={menu.onPlay}
+          onDownload={download}
           onCreated={() => {}}
           notify={notify}
           onClose={() => setMenu(null)}

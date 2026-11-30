@@ -2,14 +2,18 @@
 // user's explicit consent), incoming connections, storage, and what is
 // being shared right now.
 
-import { Gauge, HardDriveDownload, Router, Share2, ShieldAlert, Square, Upload, Users, X } from "lucide-react";
+import {
+  AlertTriangle, ArrowDown, ArrowUp, Gauge, HardDriveDownload, Pause, Play, RotateCw, Router, Share2, ShieldAlert, Square, Trash2, Upload, Users, WifiOff, X,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as player from "../player";
 import type { DownloadSettings, SeedSettings } from "../player";
 import type { useSeeding } from "../seeding";
 import { formatSize } from "../sources";
-import { locale, t } from "../i18n";
+import { locale, t, tErr, tn } from "../i18n";
+import type { Offline, OfflineItem } from "../offline";
+import type { Saved } from "../store";
 
 type Seeding = ReturnType<typeof useSeeding>;
 
@@ -23,7 +27,14 @@ const AT_ONCE = [1, 3, 5, 10];
 const hoursLabel = (h: number | null) => (h == null ? t("Sin límite") : h < 1 ? `${h * 60} min` : `${h} h`);
 const ratioLabel = (r: number | null) => (r == null ? t("Sin límite") : `${r}×`);
 
-export function DownloadsView(props: { settings: DownloadSettings; onSettings: (s: DownloadSettings) => void; seeding: Seeding }) {
+export function DownloadsView(props: {
+  settings: DownloadSettings;
+  onSettings: (s: DownloadSettings) => void;
+  seeding: Seeding;
+  offline: Offline;
+  onPlay: (m: Saved, episode: number) => void;
+  onOpen: (id: number) => void;
+}) {
   const s = props.settings;
   const set = (p: Partial<DownloadSettings>) => props.onSettings({ ...s, ...p });
   const setSeed = (p: Partial<SeedSettings>) => set({ seed: { ...s.seed, ...p } });
@@ -41,6 +52,14 @@ export function DownloadsView(props: { settings: DownloadSettings; onSettings: (
   return (
     <div className="flex max-w-[820px] flex-col gap-5">
       <h1 className="text-[26px] font-medium">{t("Descargas y compartir")}</h1>
+
+      {/* ---- offline ---- */}
+      <Card icon={<WifiOff size={20} />} title={t("Para ver sin conexión")}>
+        <OfflineList offline={props.offline} onPlay={props.onPlay} onOpen={props.onOpen} />
+        <Field label={t("Descargas a la vez")} hint={t("Las demás esperan su turno en este orden.")}>
+          <Choice values={[1, 2, 3, 5]} value={s.offlineAtOnce} label={(v) => String(v)} onPick={(v) => set({ offlineAtOnce: v })} />
+        </Field>
+      </Card>
 
       {/* ---- speed ---- */}
       <Card icon={<Gauge size={20} />} title={t("Velocidad")}>
@@ -155,6 +174,129 @@ export function DownloadsView(props: { settings: DownloadSettings; onSettings: (
         />
       )}
     </div>
+  );
+}
+
+const STATE_LABEL: Record<OfflineItem["state"], string> = {
+  queued: t("En cola"),
+  downloading: t("Descargando"),
+  paused: t("En pausa"),
+  done: t("Descargado"),
+  error: t("Error"),
+  missing: t("El archivo ya no está"),
+};
+
+function OfflineList(props: { offline: Offline; onPlay: (m: Saved, episode: number) => void; onOpen: (id: number) => void }) {
+  const { items, live } = props.offline;
+  if (items.length === 0) {
+    return (
+      <p className="text-[14.5px] text-muted">
+        {t("Descarga episodios para verlos sin internet: botón de descarga al elegir un resultado, o clic derecho en un episodio → Descargar. Las descargas siguen al volver a abrir la app.")}
+      </p>
+    );
+  }
+  const used = items.filter((x) => x.state === "done").reduce((a, x) => a + (x.size ?? 0), 0);
+  const ready = items.filter((x) => x.state === "done").length;
+  return (
+    <>
+      <p className="text-[14px] text-muted">
+        {tn(ready, "{n} episodio listo", "{n} episodios listos")} · {t("{size} en disco", { size: formatSize(used) || "0 B" })}
+      </p>
+      <div className="mt-3 flex flex-col gap-1">
+        {items.map((x, i) => {
+          const st = live[x.id]?.status ?? null;
+          const pct = x.size ? Math.min(1, (st?.fileDownloaded ?? x.done ?? 0) / x.size) : 0;
+          const active = x.state === "downloading" || x.state === "queued" || x.state === "paused";
+          return (
+            <div key={x.id} className="group flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-panel-2">
+              <button onClick={() => props.onOpen(x.media.id)} className="shrink-0">
+                <img src={x.media.cover} alt="" className="h-12 w-8 rounded-md object-cover" />
+              </button>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14.5px]">
+                  {x.media.title} <span className="text-muted">· Ep. {x.episode}</span>
+                </p>
+                <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-muted">
+                  <span className={x.state === "error" || x.state === "missing" ? "text-amber-500" : x.state === "done" ? "text-emerald-500" : ""}>
+                    {STATE_LABEL[x.state]}
+                  </span>
+                  {x.state === "downloading" && st && (
+                    <>
+                      <span>{Math.round(pct * 100)}%</span>
+                      <span>↓ {player.formatSpeed(st.downBps)}</span>
+                      <span className="flex items-center gap-1">
+                        <Users size={12} /> {st.peers}
+                      </span>
+                    </>
+                  )}
+                  {x.size ? <span>{formatSize(x.size)}</span> : null}
+                  {x.state === "error" && x.error && (
+                    <span className="flex min-w-0 items-center gap-1 truncate text-amber-500" title={tErr(x.error)}>
+                      <AlertTriangle size={12} className="shrink-0" /> {tErr(x.error)}
+                    </span>
+                  )}
+                </p>
+                {active && x.size ? (
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-panel-2 group-hover:bg-line">
+                    <div className={`h-full rounded-full transition-[width] duration-700 ${x.state === "paused" ? "bg-muted" : "bg-accent"}`} style={{ width: `${pct * 100}%` }} />
+                  </div>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                {x.state === "done" && (
+                  <IconBtn title={t("Ver")} onClick={() => props.onPlay(x.media, x.episode)} accent>
+                    <Play size={15} fill="currentColor" />
+                  </IconBtn>
+                )}
+                {(x.state === "downloading" || x.state === "queued") && (
+                  <IconBtn title={t("Pausar")} onClick={() => props.offline.setPaused(x.id, true)}>
+                    <Pause size={15} />
+                  </IconBtn>
+                )}
+                {x.state === "paused" && (
+                  <IconBtn title={t("Reanudar")} onClick={() => props.offline.setPaused(x.id, false)}>
+                    <Play size={15} />
+                  </IconBtn>
+                )}
+                {(x.state === "error" || x.state === "missing") && (
+                  <IconBtn title={t("Reintentar")} onClick={() => props.offline.retry(x.id)}>
+                    <RotateCw size={15} />
+                  </IconBtn>
+                )}
+                {active && (
+                  <>
+                    <IconBtn title={t("Subir en la cola")} onClick={() => props.offline.move(x.id, -1)} disabled={i === 0}>
+                      <ArrowUp size={15} />
+                    </IconBtn>
+                    <IconBtn title={t("Bajar en la cola")} onClick={() => props.offline.move(x.id, 1)} disabled={i === items.length - 1}>
+                      <ArrowDown size={15} />
+                    </IconBtn>
+                  </>
+                )}
+                <IconBtn title={t("Quitar y borrar el archivo")} onClick={() => props.offline.remove(x.id)}>
+                  <Trash2 size={15} />
+                </IconBtn>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+function IconBtn(props: { title: string; onClick: () => void; children: ReactNode; accent?: boolean; disabled?: boolean }) {
+  return (
+    <button
+      onClick={props.onClick}
+      title={props.title}
+      disabled={props.disabled}
+      className={`grid size-9 place-items-center rounded-full disabled:opacity-30 ${
+        props.accent ? "bg-accent text-white" : "hover:bg-panel hover:text-accent"
+      }`}
+    >
+      {props.children}
+    </button>
   );
 }
 

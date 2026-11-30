@@ -3,7 +3,7 @@
 // in Anime TV's own colours and type.
 
 import {
-  Check, GripVertical, ListPlus, ListVideo, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, Shuffle, SkipForward, Trash2, X,
+  Check, GripVertical, ListPlus, ListVideo, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, Shuffle, SkipForward, Trash2, X, HardDriveDownload,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -382,6 +382,8 @@ export function AddMenu(props: {
   /** set when the menu is for a row of this playlist */
   fromPlaylist?: { id: string; itemId: string } | null;
   onPlay?: () => void;
+  /** queue the episodes for offline viewing; returns how many were added */
+  onDownload?: (eps: EpisodeRef[]) => number;
   onCreated: (p: Playlist) => void;
   notify: (text: string) => void;
   onClose: () => void;
@@ -423,6 +425,17 @@ export function AddMenu(props: {
             <MenuItem icon={<ListPlus size={16} />} onClick={() => (lib.enqueue(props.target), done(tn(n, "Añadido a la cola", "{n} episodios añadidos a la cola")))}>
               {t("Añadir a la cola")}
             </MenuItem>
+            {props.onDownload && (
+              <MenuItem
+                icon={<HardDriveDownload size={16} />}
+                onClick={() => {
+                  const added = props.onDownload!(props.target);
+                  done(added === 0 ? t("Ya está en Descargas") : tn(added, "Episodio añadido a Descargas", "{n} episodios añadidos a Descargas"));
+                }}
+              >
+                {n > 1 ? t("Descargar {n} episodios", { n }) : t("Descargar")}
+              </MenuItem>
+            )}
             <div className="my-1 h-px bg-line" />
             <MenuItem icon={<Plus size={16} />} onClick={() => setSub(true)} trailing="›">
               {t("Añadir a lista")}
