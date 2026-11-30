@@ -1,6 +1,6 @@
 # Hoja de ruta de Anime TV
 
-Estado al 30 de noviembre de 2026 · última versión: **0.1.0-alpha.13**
+Estado al 30 de noviembre de 2026 · última versión: **0.1.0-alpha.14**
 
 Este documento dice qué viene después y en qué orden, y cómo se describe una feature nueva
 antes de construirla. La lista corta está en el [README](README.es.md) (sección *Hoja de ruta*).
@@ -28,6 +28,7 @@ se decida pasar a beta. Cada versión publicada trae sus notas en
 | alpha.11 | **Continuar donde lo dejaste**, visto al 90 %, barras de progreso y siguiente episodio automático con el mismo grupo |
 | alpha.12 | **Descargas para ver sin conexión** (cola con pausa, orden y "a la vez"; siguen tras reiniciar) + caché de metadatos y DHT (F3-B) |
 | alpha.13 | **Enviar a la TV por DLNA** con mando a distancia en la app, también para episodios descargados; servidor en la LAN solo mientras se envía (F4-A) |
+| alpha.14 | **Ver juntos en la LAN**: salas privadas con código, el anfitrión manda y todos siguen sincronizados, chat y reacciones también sobre el vídeo (F2-A) |
 
 ---
 
@@ -44,7 +45,7 @@ Las fichas completas están en [Features nuevas](#-features-nuevas).
 | ~~alpha.11~~ | ~~**Continuar donde lo dejaste** + siguiente episodio automático~~ ✅ | M |
 | ~~alpha.12~~ | ~~**Cola de descargas** / ver sin conexión (F3, fase B) + caché del DHT~~ ✅ | L |
 | ~~alpha.13~~ | ~~**Enviar a la TV por DLNA** (F4, fase A) + servidor en la LAN~~ ✅ | L |
-| alpha.14 | **Rooms en la LAN, entre apps** (F2, fase A) | L |
+| ~~alpha.14~~ | ~~**Rooms en la LAN, entre apps** (F2, fase A)~~ ✅ | L |
 | alpha.15 | Conversión con ffmpeg → **Chromecast** (F4-B) e **invitados por navegador** (F2-B) | XL |
 | más adelante | **Rooms por internet** (F2, fase C) | XL |
 
