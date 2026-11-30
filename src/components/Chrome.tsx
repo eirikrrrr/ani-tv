@@ -253,30 +253,13 @@ export function Sidebar(props: {
   );
 }
 
-/** A pixel die (5 pips), drawn with squares so it stays crisp. */
-function PixelDice() {
-  const pips = [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]];
-  return (
-    <svg viewBox="0 0 14 14" width="26" height="26" className="retro-dice pixelated shrink-0" shapeRendering="crispEdges" aria-hidden>
-      <rect x="1" y="1" width="12" height="12" fill="#2b1d2e" />
-      <rect x="2" y="2" width="10" height="10" fill="#fff6e8" />
-      <rect x="2" y="10" width="10" height="2" fill="#ffd9c2" />
-      {pips.map(([x, y]) => (
-        <rect key={`${x}-${y}`} x={x - 1} y={y - 1} width="2" height="2" fill="#e5162a" />
-      ))}
-    </svg>
-  );
-}
-
 /** The sidebar's way into the arcade: retro on purpose, unlike the rest. */
 function RetroRandom(props: { on: boolean; onClick: () => void }) {
   return (
     <button onClick={props.onClick} className={`retro-nav ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
       <span>
-        <PixelDice />
         <b className="font-pixel retro-label text-[16px] tracking-wider">{t("ALEATORIO")}</b>
         <Fx name="treasure-glint" scale={1} className="absolute -top-3 -right-3" />
-        <Fx name="treasure-glint" scale={1} className="absolute -bottom-4 right-10" delay={600} />
       </span>
     </button>
   );
