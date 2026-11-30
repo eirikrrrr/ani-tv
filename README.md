@@ -127,7 +127,7 @@ store. Only the official Stremio catalogue is included; you can add others by UR
 - [x] **alpha.10** — playlists and a play queue
 - [x] **alpha.11** — resume where you left off, automatic next episode
 - [x] **alpha.12** — download queue, offline viewing
-- [ ] **alpha.13** — cast to smart TVs (DLNA)
+- [x] **alpha.13** — cast to smart TVs (DLNA)
 - [ ] **alpha.14** — watch-together rooms on the local network
 - [ ] Chromecast and browser guests in rooms (ffmpeg) · rooms over the internet
 - [ ] AniList / MAL progress sync, new-episode notifications

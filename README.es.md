@@ -125,7 +125,7 @@ alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añ
 - [x] **alpha.10**: listas y cola de reproducción
 - [x] **alpha.11**: continuar donde lo dejaste, siguiente episodio automático
 - [x] **alpha.12**: cola de descargas, ver sin conexión
-- [ ] **alpha.13**: enviar a la smart TV (DLNA)
+- [x] **alpha.13**: enviar a la smart TV (DLNA)
 - [ ] **alpha.14**: rooms para ver con amigos en la red local
 - [ ] Chromecast e invitados por navegador en las rooms (ffmpeg) · rooms por internet
 - [ ] Sincronizar progreso con AniList / MAL, avisos de episodios nuevos
