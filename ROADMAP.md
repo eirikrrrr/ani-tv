@@ -1,6 +1,6 @@
 # Hoja de ruta de Anime TV
 
-Estado al 30 de noviembre de 2026 · última versión: **0.1.0-alpha.14**
+Estado al 30 de noviembre de 2026 · última versión: **0.1.0-alpha.15**
 
 Este documento dice qué viene después y en qué orden, y cómo se describe una feature nueva
 antes de construirla. La lista corta está en el [README](README.es.md) (sección *Hoja de ruta*).
@@ -29,6 +29,7 @@ se decida pasar a beta. Cada versión publicada trae sus notas en
 | alpha.12 | **Descargas para ver sin conexión** (cola con pausa, orden y "a la vez"; siguen tras reiniciar) + caché de metadatos y DHT (F3-B) |
 | alpha.13 | **Enviar a la TV por DLNA** con mando a distancia en la app, también para episodios descargados; servidor en la LAN solo mientras se envía (F4-A) |
 | alpha.14 | **Ver juntos en la LAN**: salas privadas con código, el anfitrión manda y todos siguen sincronizados, chat y reacciones también sobre el vídeo (F2-A) |
+| alpha.15 | **Aleatorio**: recreativa retro con filtros, tiradas ×1/×5, cartas con rareza según AniList, efectos pixel y mascota provisional |
 
 ---
 
