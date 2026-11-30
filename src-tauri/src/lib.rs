@@ -3,6 +3,7 @@
 
 use std::sync::Mutex;
 
+mod cast;
 mod player;
 
 use anime_tv_core::discord::{Discord, Idle, Presence};
@@ -148,6 +149,11 @@ pub fn run() {
             player::engine_pause,
             player::local_file,
             player::local_delete,
+            cast::cast_discover,
+            cast::cast_play,
+            cast::cast_cmd,
+            cast::cast_status,
+            cast::cast_stop,
             player::engine_started,
             player::play_launch,
             player::play_stop,

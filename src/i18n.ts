@@ -62,6 +62,8 @@ const ERR_PATTERNS: [RegExp, string][] = [
   [/^HTTP (\d+): revisa la API key$/, "HTTP $1: check the API key"],
   [/^Discord no está abierto o no responde \((.+)\)$/, "Discord is not open or not answering ($1)"],
   [/^Discord rechazó la actualización \((.+)\)$/, "Discord rejected the update ($1)"],
+  [/^la TV no responde: (.+)$/, "the TV is not answering: $1"],
+  [/^la TV rechazó «(.+)»: (.+)$/, "the TV rejected “$1”: $2"],
 ];
 
 export function tErr(msg: string): string {

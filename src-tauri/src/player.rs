@@ -71,7 +71,7 @@ fn download_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> 
     })
 }
 
-async fn engine<'a>(app: &AppHandle, p: &'a Player, s: &EngineSettings) -> Result<&'a Engine, String> {
+pub(crate) async fn engine<'a>(app: &AppHandle, p: &'a Player, s: &EngineSettings) -> Result<&'a Engine, String> {
     p.engine
         .get_or_try_init(|| async {
             let dir = download_dir(app, s)?;
@@ -108,6 +108,13 @@ pub async fn play_open(
 pub async fn play_status(player: State<'_, Player>, id: usize, file_idx: usize) -> Result<Status, String> {
     let e = player.engine.get().ok_or("el motor torrent no está iniciado")?;
     e.status(id, file_idx).map_err(|e| e.to_string())
+}
+
+impl Player {
+    /// The torrent engine, if it was started.
+    pub fn engine(&self) -> Option<&Engine> {
+        self.engine.get()
+    }
 }
 
 /// Pauses or resumes a torrent of the download queue.

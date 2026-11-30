@@ -179,7 +179,7 @@ export function onMpv(cb: (e: MpvEvent) => void): Promise<UnlistenFn> {
 /** Torrent stats the main window forwards to the controls. */
 export type Stats = { downBps: number; upBps: number; peers: number; progress: number; finished: boolean } | null;
 /** What the controls ask the main window to do. */
-export type PlayerAction = { kind: "close" | "next" };
+export type PlayerAction = { kind: "close" | "next" | "cast" };
 
 /** Enough buffered to start: 3% of the file or 12 MB, whichever is smaller. */
 export const readyToPlay = (s: EngineStatus) =>

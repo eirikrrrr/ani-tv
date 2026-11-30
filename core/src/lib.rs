@@ -7,9 +7,11 @@
 //! - `addons`: the Stremio addon protocol (manifests, streams, id mapping).
 //! - `torrent`: torrent streaming (librqbit) served on a local URL for the player.
 //! - `rank`: match releases to an episode and order them by preferences.
+//! - `dlna`: find smart TVs on the network and play on them (UPnP AV).
 
 pub mod addons;
 pub mod discord;
+pub mod dlna;
 pub mod rank;
 pub mod release;
 pub mod sources;

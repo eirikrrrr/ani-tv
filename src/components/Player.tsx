@@ -8,13 +8,16 @@
 // and a small card here offers to reopen it.
 
 import { emitTo, listen } from "@tauri-apps/api/event";
-import { AlertTriangle, ArrowLeft, Check, Download, Loader2, MonitorPlay, Play, RefreshCw, SkipForward, Square, Upload, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Cast as CastIcon, Check, Download, Loader2, MonitorPlay, Play, RefreshCw, SkipForward, Square, Upload, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { inTauri } from "../discord";
 import * as player from "../player";
 import * as stats from "../stats";
 import * as resume from "../resume";
+import * as castApi from "../cast";
+import type { Renderer } from "../cast";
+import { CastPicker, CastScreen } from "./Cast";
 import type { DownloadSettings, EngineStatus, Opened, PlayerAction } from "../player";
 import { formatSize, type Prefs, type Ranked } from "../sources";
 import type { PickTarget } from "./Picker";
@@ -52,6 +55,12 @@ export function PlayerSession(props: {
   const [elapsed, setElapsed] = useState(0);
   const launched = useRef(false);
   const ended = useRef(false);
+  // sending to a TV: choosing one, or playing on it
+  const [casting, setCasting] = useState<null | "pick" | Renderer>(null);
+  const castRef = useRef(casting);
+  castRef.current = casting;
+  /** last playback position (s), here or on the TV */
+  const posRef = useRef<number | null>(null);
   const title = `${media.title} · ${t("Episodio {n}", { n: episode })}`;
   const audio = props.prefs.languages.filter((l) => l.track === "audio").map((l) => l.lang);
   const subs = props.prefs.languages.filter((l) => l.track === "subs").map((l) => l.lang);
@@ -63,13 +72,13 @@ export function PlayerSession(props: {
     setPhase("error");
   };
 
-  const launch = async (url: string) => {
+  const launch = async (url: string, from?: number | null) => {
     setPhase("starting");
     try {
       // the first launch honours the note's moment or the "continue from"
       // choice (0 = from the beginning); reopening goes back where it was
       const want = launched.current ? null : props.target.start;
-      const at = want ?? resume.resumeAt(media.id, episode);
+      const at = from !== undefined ? from : (want ?? resume.resumeAt(media.id, episode));
       const start = at && at > 0 ? at : null;
       const r = await player.launch(url, title, audio, subs, {
         mediaId: media.id,
@@ -167,6 +176,8 @@ export function PlayerSession(props: {
   const finish = async () => {
     if (ended.current) return;
     ended.current = true;
+    const tv = castRef.current;
+    if (tv && tv !== "pick") await castApi.stop(tv);
     await player.stop().catch(() => {});
     if (opened && !opened.direct) props.onRelease(opened);
     props.onEnd();
@@ -207,6 +218,7 @@ export function PlayerSession(props: {
         if (d > 0 && d < 3) stats.recordWatch(statCtx, d);
       }
       lastPos = e.data;
+      posRef.current = e.data;
       if (Math.abs(e.data - savedAt) >= 5) {
         savedAt = e.data;
         save();
@@ -232,14 +244,58 @@ export function PlayerSession(props: {
     };
   }, []);
 
+  // ---- send to a TV -------------------------------------------------------
+  /** what the TV fetches: the torrent's local URL, a downloaded file or a direct link */
+  const castSource = opened && !opened.direct ? opened.url : (props.release.url ?? "");
+  const startCast = async () => {
+    await player.stop().catch(() => {});
+    setCasting("pick");
+  };
+  const castTo = async (r: Renderer) => {
+    setCasting(r);
+    try {
+      await castApi.play(
+        r,
+        castSource,
+        title,
+        opened?.fileName ?? props.release.title,
+        opened?.fileLen ?? props.release.size ?? null,
+        posRef.current ?? resume.resumeAt(media.id, episode),
+        props.downloads,
+      );
+    } catch (e) {
+      setCasting(null);
+      fail(e);
+    }
+  };
+  const backHere = async (pos: number | null) => {
+    const tv = castRef.current;
+    setCasting(null);
+    if (tv && tv !== "pick") await castApi.stop(tv);
+    launch(castSource, pos ?? posRef.current);
+  };
+  const castPos = useRef<number | null>(null);
+  const onCastPosition = (pos: number, dur: number) => {
+    const last = castPos.current;
+    castPos.current = pos;
+    posRef.current = pos;
+    if (last != null && pos - last > 0 && pos - last < 5) stats.recordWatch(statCtx, pos - last);
+    resume.savePosition(media.id, episode, pos, dur);
+    if (!watched.current && pos / dur >= resume.WATCHED_AT) {
+      watched.current = true;
+      onWatched.current();
+    }
+  };
+
   // the embedded controls: their actions, and keys pressed while the main
   // window has the focus go to them
-  const actions = useRef({ finish, next });
-  actions.current = { finish, next };
+  const actions = useRef({ finish, next, startCast });
+  actions.current = { finish, next, startCast };
   useEffect(() => {
     if (!inTauri || !embedded || phase !== "playing") return;
     const un = listen<PlayerAction>("player-action", (e) => {
       if (e.payload.kind === "next") actions.current.next();
+      else if (e.payload.kind === "cast") actions.current.startCast();
       else actions.current.finish();
     });
     const onKey = (e: KeyboardEvent) => {
@@ -265,6 +321,29 @@ export function PlayerSession(props: {
   const progress = st && st.fileLen ? st.fileDownloaded / st.fileLen : 0;
   const buffer = st && st.fileLen ? Math.min(1, st.fileDownloaded / bufferGoal(st.fileLen)) : 0;
 
+  if (casting === "pick") {
+    return (
+      <>
+        {createPortal(<div className="fixed inset-0 z-50 bg-black" />, document.body)}
+        <CastPicker onPick={castTo} onClose={() => backHere(null)} />
+      </>
+    );
+  }
+  if (casting) {
+    return (
+      <CastScreen
+        renderer={casting}
+        media={media}
+        episode={episode}
+        progress={opened && !opened.direct ? progress : null}
+        onPosition={onCastPosition}
+        onBackHere={backHere}
+        onNext={props.onNext ? next : null}
+        onStop={finish}
+      />
+    );
+  }
+
   // embedded and playing: mpv covers this window; keep it black underneath
   if (phase === "playing" && embedded) {
     return createPortal(<div className="fixed inset-0 z-50 bg-black" />, document.body);
@@ -280,6 +359,7 @@ export function PlayerSession(props: {
         progress={opened && !opened.direct ? progress : null}
         stats={st}
         onReopen={() => launch(opened?.url ?? props.release.url ?? "")}
+        onCast={startCast}
         onNext={props.onNext ? next : null}
         onEnd={finish}
       />,
@@ -450,6 +530,7 @@ function MiniCard(props: {
   progress: number | null;
   stats: EngineStatus | null;
   onReopen: () => void;
+  onCast: () => void;
   onNext: (() => void) | null;
   onEnd: () => void;
 }) {
@@ -471,6 +552,9 @@ function MiniCard(props: {
       <div className="flex items-center gap-2 px-4 pb-4">
         <button onClick={props.onReopen} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-panel-2 text-[14px] hover:text-accent">
           <Play size={14} fill="currentColor" /> {props.playing ? t("Reabrir") : t("Seguir viendo")}
+        </button>
+        <button onClick={props.onCast} title={t("Enviar a la TV")} className="grid size-10 place-items-center rounded-full bg-panel-2 hover:text-accent">
+          <CastIcon size={16} />
         </button>
         {props.onNext && (
           <button onClick={props.onNext} title={t("Siguiente episodio")} className="grid size-10 place-items-center rounded-full bg-panel-2 hover:text-accent">

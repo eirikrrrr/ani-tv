@@ -7,7 +7,7 @@
 //! carries a random token, so other local programs or web pages cannot use it.
 //! The session makes outgoing connections only (no listening port, no UPnP).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::num::NonZeroU32;
 use std::path::{Path as FsPath, PathBuf};
@@ -190,6 +190,14 @@ pub struct Status {
 struct ServerState {
     session: Arc<Session>,
     token: Arc<String>,
+    /// downloaded files shared while casting (key → path)
+    files: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
+}
+
+/// The second listener, on every interface, while casting to a TV.
+struct Lan {
+    port: u16,
+    task: tokio::task::AbortHandle,
 }
 
 pub struct Engine {
@@ -199,6 +207,9 @@ pub struct Engine {
     /// .torrent files of what was opened before (by info hash): a magnet
     /// seen once opens at once next time, without asking the network
     meta_dir: Option<PathBuf>,
+    router: Router,
+    files: Arc<std::sync::Mutex<HashMap<String, PathBuf>>>,
+    lan: tokio::sync::Mutex<Option<Lan>>,
 }
 
 /// .torrent files kept in the metadata cache; the oldest go first.
@@ -290,15 +301,20 @@ impl Engine {
         }
         let session = Session::new_with_opts(dir, opts).await?;
         let token = Arc::new(random_token());
-        let state = ServerState { session: session.clone(), token: token.clone() };
-        let app = Router::new().route("/s/{token}/{id}/{file}/{name}", get(serve_file)).with_state(state);
+        let files = Arc::new(std::sync::Mutex::new(HashMap::new()));
+        let state = ServerState { session: session.clone(), token: token.clone(), files: files.clone() };
+        let app = Router::new()
+            .route("/s/{token}/{id}/{file}/{name}", get(serve_file))
+            .route("/f/{token}/{key}/{name}", get(serve_local))
+            .with_state(state);
+        let router = app.clone();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let addr = listener.local_addr()?;
         tokio::spawn(async move {
             let _ = axum::serve(listener, app).await;
         });
         let meta_dir = o.state_dir.map(|d| d.join("torrents"));
-        Ok(Engine { session, addr, token, meta_dir })
+        Ok(Engine { session, addr, token, meta_dir, router, files, lan: tokio::sync::Mutex::new(None) })
     }
 
     /// Tries each source in turn (a .torrent link, a magnet…) and returns
@@ -410,6 +426,57 @@ impl Engine {
         })
     }
 
+    /// A URL a device on the local network (a TV at `toward`) can open for
+    /// `local`: the player's local URL of a torrent, a downloaded file's
+    /// path, or a link on the internet (returned as it is). Opens the LAN
+    /// listener on first use; it stays until `stop_lan`.
+    pub async fn lan_url(&self, local: &str, toward: &str) -> anyhow::Result<String> {
+        if !local.starts_with(&format!("http://{}/", self.addr)) && (local.starts_with("http://") || local.starts_with("https://")) {
+            return Ok(local.to_string());
+        }
+        let ip = crate::dlna::local_ip_toward(toward)?;
+        let port = self.start_lan().await?;
+        let host = match ip {
+            std::net::IpAddr::V6(v6) => format!("[{v6}]:{port}"),
+            v4 => format!("{v4}:{port}"),
+        };
+        if let Some(rest) = local.strip_prefix(&format!("http://{}/", self.addr)) {
+            return Ok(format!("http://{host}/{rest}"));
+        }
+        let path = PathBuf::from(local);
+        anyhow::ensure!(path.is_absolute() && path.is_file(), "el archivo ya no está en el disco");
+        let key = random_token()[..12].to_string();
+        let leaf = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "video".into());
+        let enc: String = url::form_urlencoded::byte_serialize(leaf.as_bytes()).collect::<String>().replace('+', "%20");
+        self.files.lock().map_err(|e| anyhow::anyhow!("{e}"))?.insert(key.clone(), path);
+        Ok(format!("http://{host}/f/{}/{key}/{enc}", self.token))
+    }
+
+    async fn start_lan(&self) -> anyhow::Result<u16> {
+        let mut lan = self.lan.lock().await;
+        if let Some(l) = lan.as_ref() {
+            return Ok(l.port);
+        }
+        let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await?;
+        let port = listener.local_addr()?.port();
+        let app = self.router.clone();
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        *lan = Some(Lan { port, task: task.abort_handle() });
+        Ok(port)
+    }
+
+    /// Closes the LAN listener and forgets the shared files.
+    pub async fn stop_lan(&self) {
+        if let Some(l) = self.lan.lock().await.take() {
+            l.task.abort();
+        }
+        if let Ok(mut f) = self.files.lock() {
+            f.clear();
+        }
+    }
+
     /// Pauses or resumes a torrent (the download queue).
     pub async fn set_paused(&self, id: usize, paused: bool) -> anyhow::Result<()> {
         let h = self.handle(id)?;
@@ -456,6 +523,58 @@ impl Engine {
     pub async fn close(&self, id: usize, delete_files: bool) -> anyhow::Result<()> {
         self.session.delete(TorrentIdOrHash::Id(id), delete_files).await
     }
+}
+
+/// Headers DLNA TVs look for before playing an HTTP stream.
+fn dlna_headers(h: &mut HeaderMap) {
+    h.insert("transferMode.dlna.org", HeaderValue::from_static("Streaming"));
+    h.insert(
+        "contentFeatures.dlna.org",
+        HeaderValue::from_static("DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"),
+    );
+}
+
+/// A downloaded file registered by `lan_url` (casting an offline episode).
+async fn serve_local(
+    State(st): State<ServerState>,
+    Path((token, key, name)): Path<(String, String, String)>,
+    headers: HeaderMap,
+) -> Response {
+    if token != *st.token {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let Some(path) = st.files.lock().ok().and_then(|f| f.get(&key).cloned()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(mut file) = tokio::fs::File::open(&path).await else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let len = match file.metadata().await {
+        Ok(m) => m.len(),
+        Err(_) => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let mut h = HeaderMap::new();
+    h.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&name)));
+    dlna_headers(&mut h);
+    let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok()).map(|r| parse_range(r, len));
+    let (status, start, end) = match range {
+        None => (StatusCode::OK, 0, len),
+        Some(Some((s, e))) => (StatusCode::PARTIAL_CONTENT, s, e),
+        Some(None) => {
+            h.insert(header::CONTENT_RANGE, HeaderValue::from_str(&format!("bytes */{len}")).unwrap());
+            return (StatusCode::RANGE_NOT_SATISFIABLE, h).into_response();
+        }
+    };
+    if start > 0 && file.seek(std::io::SeekFrom::Start(start)).await.is_err() {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    if status == StatusCode::PARTIAL_CONTENT {
+        h.insert(header::CONTENT_RANGE, HeaderValue::from_str(&format!("bytes {start}-{}/{len}", end - 1)).unwrap());
+    }
+    h.insert(header::CONTENT_LENGTH, HeaderValue::from(end - start));
+    let body = Body::from_stream(ReaderStream::with_capacity(file.take(end - start), 64 * 1024));
+    (status, h, body).into_response()
 }
 
 fn content_type(name: &str) -> &'static str {
@@ -508,6 +627,7 @@ async fn serve_file(
     let mut resp_headers = HeaderMap::new();
     resp_headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
     resp_headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&name)));
+    dlna_headers(&mut resp_headers);
     let (status, start, end) = match range {
         None => (StatusCode::OK, 0, len),
         Some(Some((s, e))) => (StatusCode::PARTIAL_CONTENT, s, e),
@@ -594,6 +714,36 @@ mod tests {
         assert!(matches!(probe(&h).await.unwrap(), Link::Other(m) if m.contains("página web")));
         let h = serve("text/plain", b"<!DOCTYPE html><html>").await;
         assert!(matches!(probe(&h).await.unwrap(), Link::Other(_)));
+    }
+
+    #[tokio::test]
+    async fn serves_downloaded_files_on_the_lan() {
+        let tmp = std::env::temp_dir().join(format!("atv-lan-{}", random_token()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let file = tmp.join("Ep 01.mkv");
+        std::fs::write(&file, (0..=255u8).cycle().take(100_000).collect::<Vec<_>>()).unwrap();
+        let o = EngineOptions { state_dir: Some(tmp.join("state")), ..Default::default() };
+        let e = Engine::start(tmp.join("dl"), o).await.unwrap();
+
+        let url = e.lan_url(file.to_str().unwrap(), "127.0.0.1").await.unwrap();
+        assert!(url.contains("/f/") && url.ends_with("/Ep%2001.mkv"), "{url}");
+        let http = reqwest::Client::new();
+        let r = http.get(&url).header("Range", "bytes=256-511").send().await.unwrap();
+        assert_eq!(r.status(), 206);
+        assert_eq!(r.headers()["content-range"], "bytes 256-511/100000");
+        assert_eq!(r.headers()["transfermode.dlna.org"], "Streaming");
+        assert_eq!(r.headers()["content-type"], "video/x-matroska");
+        let b = r.bytes().await.unwrap();
+        assert_eq!(b.len(), 256);
+        assert_eq!(b[0], 0);
+        // internet links go to the TV as they are
+        assert_eq!(e.lan_url("https://example.org/v.mp4", "127.0.0.1").await.unwrap(), "https://example.org/v.mp4");
+        // a wrong token, and the listener closed
+        assert_eq!(http.get(url.replace("/f/", "/f/x")).send().await.unwrap().status(), 404);
+        e.stop_lan().await;
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert!(http.get(&url).send().await.is_err(), "LAN listener still open");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]

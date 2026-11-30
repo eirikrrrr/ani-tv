@@ -6,7 +6,7 @@
 
 import { emitTo, listen } from "@tauri-apps/api/event";
 import {
-  ArrowLeft, AudioLines, Captions, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
+  ArrowLeft, AudioLines, Captions, Cast, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
   RotateCcw, RotateCw, SkipForward, Upload, Users, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { episodeNotes, useNotes } from "../notes";
@@ -535,6 +535,15 @@ export default function PlayerOverlay() {
                     </span>
                   )}
                 </span>
+              </CtrlButton>
+              <CtrlButton
+                title={t("Enviar a la TV")}
+                onClick={async () => {
+                  if (full) await player.fullscreen(false).catch(() => {});
+                  act("cast");
+                }}
+              >
+                <Cast size={20} />
               </CtrlButton>
               <CtrlButton title={full ? t("Salir de pantalla completa (F)") : t("Pantalla completa (F)")} onClick={toggleFull}>
                 {full ? <Minimize size={20} /> : <Maximize size={20} />}
