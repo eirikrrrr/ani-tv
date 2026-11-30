@@ -240,26 +240,33 @@ export type RandomFilters = {
   /** "short" = up to 13 episodes, "long" = 25 or more */
   length: "short" | "long" | null;
   airing: boolean;
+  /** only finished series */
+  finished?: boolean;
   /** AniList ids to leave out (already watched / favourites) */
   exclude: number[];
 };
 
 const RANDOM = `query ($page: Int, $genres: [String], $formats: [MediaFormat], $from: FuzzyDateInt,
   $to: FuzzyDateInt, $score: Int, $epsMax: Int, $epsMin: Int, $status: MediaStatus, $exclude: [Int]) {
-  Page(page: $page, perPage: 1) {
-    pageInfo { lastPage }
+  Page(page: $page, perPage: 50) {
     media(type: ANIME, isAdult: false, sort: POPULARITY_DESC, genre_in: $genres, format_in: $formats,
       startDate_greater: $from, startDate_lesser: $to, averageScore_greater: $score,
       episodes_lesser: $epsMax, episodes_greater: $epsMin, status: $status, id_not_in: $exclude,
       format_not: MUSIC, status_not: NOT_YET_RELEASED) { ${FIELDS} }
   }
 }`;
+const PER_PAGE = 50;
+/** AniList serves at most 100 pages of 50 */
+const MAX_PAGES = 100;
 
-/** pages (= results) per filter set, so a second roll needs one request */
-const randomTotals = new Map<string, number>();
+// AniList's pageInfo.total / lastPage are not real counts (they echo the
+// page asked for, up to 5000), so a random page often fell past the end of a
+// filtered list and came back empty. The size of each filter set is found
+// with a binary search over pages instead, and kept for a day.
+const pages = new Map<string, Promise<Raw[]>>();
+const COUNTS = "atv.randomCounts";
 
-/** A random series matching the filters; null when nothing matches. */
-export async function randomMedia(f: RandomFilters): Promise<Media | null> {
+function randomVars(f: RandomFilters): Record<string, unknown> {
   const vars: Record<string, unknown> = {
     genres: f.genres.length ? f.genres : undefined,
     formats: f.formats.length ? f.formats : undefined,
@@ -268,22 +275,82 @@ export async function randomMedia(f: RandomFilters): Promise<Media | null> {
     score: f.minScore ?? undefined,
     epsMax: f.length === "short" ? 14 : undefined,
     epsMin: f.length === "long" ? 24 : undefined,
-    status: f.airing ? "RELEASING" : undefined,
+    status: f.airing ? "RELEASING" : f.finished ? "FINISHED" : undefined,
     exclude: f.exclude.length ? f.exclude.slice(0, 500) : undefined,
   };
   for (const k of Object.keys(vars)) if (vars[k] === undefined) delete vars[k];
-  const key = JSON.stringify(vars);
-  type R = { Page: { pageInfo: { lastPage: number }; media: Raw[] } };
-  let last = randomTotals.get(key);
-  if (last == null) {
-    const first = await post<R>(RANDOM, { ...vars, page: 1 });
-    last = Math.min(first.Page.pageInfo.lastPage, 5000);
-    randomTotals.set(key, last);
-    if (last <= 1) return first.Page.media[0] ? toMedia(first.Page.media[0]) : null;
+  return vars;
+}
+
+function page(vars: Record<string, unknown>, n: number): Promise<Raw[]> {
+  const key = JSON.stringify(vars) + "#" + n;
+  let p = pages.get(key);
+  if (!p) {
+    p = post<{ Page: { media: Raw[] } }>(RANDOM, { ...vars, page: n }).then((d) => d.Page.media);
+    pages.set(key, p);
+    p.catch(() => pages.delete(key));
   }
-  if (last < 1) return null;
-  const page = 1 + Math.floor(Math.random() * last);
-  const data = await post<R>(RANDOM, { ...vars, page });
-  const m = data.Page.media[0];
-  return m ? toMedia(m) : null;
+  return p;
+}
+
+async function countOf(vars: Record<string, unknown>): Promise<number> {
+  const key = JSON.stringify(vars);
+  let saved: Record<string, { n: number; at: number }> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(COUNTS) ?? "{}");
+  } catch {
+    /* none */
+  }
+  const hit = saved[key];
+  if (hit && Date.now() - hit.at < 86_400_000) return hit.n;
+  const first = await page(vars, 1);
+  let n = first.length;
+  if (first.length === PER_PAGE) {
+    // the last page that still has results: each round asks four pages
+    // between lo (has results) and hi at once and keeps the gap where the
+    // results end, so ~3 rounds instead of 7 one by one
+    let lo = 1;
+    let hi = MAX_PAGES;
+    while (lo < hi) {
+      const step = Math.ceil((hi - lo) / 5);
+      const probes: number[] = [];
+      for (let k = 1; k <= 4 && lo + k * step <= hi; k++) probes.push(lo + k * step);
+      const full = await Promise.all(probes.map((p) => page(vars, p).then((l) => l.length > 0)));
+      let nextLo = lo;
+      let nextHi = hi;
+      for (let k = 0; k < probes.length; k++) {
+        if (full[k]) nextLo = probes[k];
+        else {
+          nextHi = probes[k] - 1;
+          break;
+        }
+      }
+      lo = nextLo;
+      hi = nextHi;
+    }
+    n = (lo - 1) * PER_PAGE + (await page(vars, lo)).length;
+  }
+  try {
+    saved[key] = { n, at: Date.now() };
+    const keys = Object.keys(saved);
+    if (keys.length > 200) delete saved[keys[0]];
+    localStorage.setItem(COUNTS, JSON.stringify(saved));
+  } catch {
+    /* storage unavailable */
+  }
+  return n;
+}
+
+/** Up to `n` different random series matching the filters (none: []). */
+export async function randomMedia(f: RandomFilters, n: number): Promise<Media[]> {
+  const vars = randomVars(f);
+  const total = await countOf(vars);
+  if (total === 0) return [];
+  const picks = new Set<number>();
+  while (picks.size < Math.min(n, total)) picks.add(Math.floor(Math.random() * total));
+  // the pages the picks fall on, all at once
+  const out: Media[] = [];
+  const got = await Promise.all([...picks].map((i) => page(vars, Math.floor(i / PER_PAGE) + 1).then((list) => list[i % PER_PAGE] ?? list[list.length - 1])));
+  for (const m of got) if (m && !out.some((x) => x.id === m.id)) out.push(toMedia(m));
+  return out;
 }

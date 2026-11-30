@@ -6,10 +6,10 @@
 
 import { emitTo, listen } from "@tauri-apps/api/event";
 import {
-  ArrowLeft, AudioLines, Captions, Cast, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
+  ArrowLeft, AudioLines, Camera, Captions, Cast, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
   RotateCcw, RotateCw, SkipForward, Upload, Users, Volume1, Volume2, VolumeX,
 } from "lucide-react";
-import { episodeNotes, useNotes } from "../notes";
+import { episodeNotes, snapshot, useNotes } from "../notes";
 import { NotesPanel } from "./NotesPanel";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as player from "../player";
@@ -131,6 +131,23 @@ export default function PlayerOverlay() {
       un.then((f) => f());
     };
   }, []);
+  // snapshot of the current frame → a note at this moment
+  const [snapping, setSnapping] = useState(false);
+  const snapRef = useRef<() => void>(() => {});
+  snapRef.current = async () => {
+    if (snapping || !info) return;
+    setSnapping(true);
+    try {
+      const image = await snapshot();
+      notesApi.add({ mediaId: info.mediaId, series: info.series, cover: info.cover, episode: info.episode, time: state.current.timePos, text: "", image });
+      flash(t("Captura guardada en notas"));
+      setNotesOpen(true);
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSnapping(false);
+    }
+  };
   const roomSend = (kind: "react" | "chat", value: string) => emitTo("main", "room-send", { kind, value }).catch(() => {});
   const notesApi = useNotes();
   const myNotes = info ? episodeNotes(notesApi.notes, info.mediaId, info.episode) : [];
@@ -247,6 +264,9 @@ export default function PlayerOverlay() {
         break;
       case "b":
         setNotesOpen((o) => !o);
+        break;
+      case "s":
+        snapRef.current();
         break;
       case "Escape":
         if (menu) setMenu(null);
@@ -513,6 +533,8 @@ export default function PlayerOverlay() {
           onUpdate={notesApi.update}
           onRemove={notesApi.remove}
           onClose={() => setNotesOpen(false)}
+          onSnap={() => snapRef.current()}
+          snapping={snapping}
         />
       )}
 
@@ -594,6 +616,9 @@ export default function PlayerOverlay() {
                   }}
                 />
               )}
+              <CtrlButton title={t("Captura a notas (S)")} onClick={() => snapRef.current()}>
+                <Camera size={20} className={snapping ? "animate-pulse" : ""} />
+              </CtrlButton>
               <CtrlButton title={t("Notas (B)")} onClick={() => setNotesOpen((o) => !o)} active={notesOpen}>
                 <span className="relative">
                   <NotebookPen size={20} />

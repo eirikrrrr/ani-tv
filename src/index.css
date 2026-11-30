@@ -984,26 +984,30 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 .pull-thumb { border: 3px solid; border-radius: 6px; overflow: hidden; transition: transform 80ms steps(2); }
 .pull-thumb:hover { transform: translateY(-3px); }
 
-/* the sidebar's retro button */
+/* the sidebar's retro button: the app's red, black and white, with a
+   marquee border that marches round like an arcade sign */
 .retro-nav {
   position: relative;
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 3px;
-  background: linear-gradient(90deg, #ff4d8d, #ffd23f, #4dffb5, #4dc3ff, #b06bff, #ff4d8d);
-  background-size: 300% 100%;
-  animation: rainbow-slide 3s steps(18) infinite;
-  box-shadow: 3px 3px 0 #000;
+  background: repeating-linear-gradient(90deg, #e5162a 0 12px, #ffffff 12px 18px, #e5162a 18px 30px, #0c0c10 30px 36px);
+  background-size: 36px 100%;
+  animation: marquee 1.2s steps(6) infinite;
+  box-shadow: 3px 3px 0 #000, 0 0 18px rgb(229 22 42 / 0.35);
+  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
 }
+@keyframes marquee { to { background-position: 36px 0; } }
 .retro-nav > span {
   display: flex; align-items: center; gap: 12px;
   height: 46px; padding: 0 12px;
-  border-radius: 3px;
-  background: #160e2b;
+  border-radius: 2px;
+  background: #0c0c10;
   color: #fff;
 }
-.retro-nav:hover { animation-duration: 1s; transform: translate(-1px, -2px); box-shadow: 4px 5px 0 #000; }
+.retro-nav:hover { animation-duration: 0.5s; transform: translate(-1px, -2px); box-shadow: 4px 5px 0 #000, 0 0 26px rgb(229 22 42 / 0.6); }
 .retro-nav:hover .retro-dice { animation: dice-roll 0.5s steps(4) infinite; }
-.retro-nav-on > span { background: #2a1450; }
+.retro-nav:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.retro-nav-on > span { background: #2a0a10; }
 .retro-dice { animation: dice-roll 2.4s steps(4) infinite; }
 @keyframes dice-roll {
   0%, 70% { transform: rotate(0deg); }
@@ -1011,8 +1015,101 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
   90% { transform: rotate(180deg); }
   100% { transform: rotate(270deg); }
 }
-.retro-label { background: linear-gradient(90deg, #ffd23f, #ff4d8d, #7cf7ff, #ffd23f); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbow-slide 3s steps(18) infinite; }
+.retro-label { color: #fff; text-shadow: 2px 2px 0 #e5162a; animation: label-pulse 1.6s steps(2) infinite; }
+@keyframes label-pulse { 50% { text-shadow: 2px 2px 0 #e5162a, 0 0 10px rgb(229 22 42 / 0.9); } }
+[data-theme="light"] .retro-nav { box-shadow: 3px 3px 0 #1a1a1f, 0 0 14px rgb(229 22 42 / 0.25); }
 
 @media (prefers-reduced-motion: reduce) {
   .arcade-title, .retro-nav, .retro-label, .retro-dice, .blink, .crt-shake, .kitsu canvas, .rarity-5, .rcard { animation: none !important; }
+}
+
+/* ===== Aleatorio v2 (after the user's reference): navy night, lavender frames ===== */
+.arcade2 {
+  background:
+    radial-gradient(ellipse at 15% 0%, rgb(124 92 255 / 0.18), transparent 50%),
+    linear-gradient(180deg, #0d0b1f 0%, #0f0d26 55%, #0b0920 100%);
+  box-shadow: 0 0 0 3px #26214d, 0 0 0 6px #0b0920, 0 24px 60px rgb(0 0 0 / 0.45);
+}
+.arcade2-title { color: #b8a6ff; text-shadow: 3px 3px 0 #000, 0 0 14px rgb(140 110 255 / 0.55); }
+.dash-panel {
+  border: 2px dashed #4a4290;
+  border-radius: 10px;
+  background: rgb(10 8 28 / 0.75);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.count-btn {
+  width: 46px; height: 46px;
+  border: 2px solid #4a4290; border-radius: 8px;
+  background: #121032; color: #b9b0e8; font-size: 16px;
+  box-shadow: 2px 2px 0 #000;
+  transition: transform 80ms steps(2);
+}
+.count-btn:hover:not(:disabled) { transform: translateY(-2px); color: #fff; }
+.count-on { border-color: #c9bcff; color: #fff; background: #241e5c; box-shadow: 0 0 0 2px #7c5cff, 0 0 16px rgb(140 110 255 / 0.7); }
+.px-check {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 18px; height: 18px;
+  border: 2px solid #8a80c8; border-radius: 2px;
+  background: #0b0920; color: #fff;
+}
+.px-check-on { background: #e5162a; border-color: #ff8a95; }
+.arcade-menu { background: #121032; border: 2px solid #4a4290; border-radius: 10px; box-shadow: 4px 4px 0 #000, 0 18px 40px rgb(0 0 0 / 0.5); color: #fff; }
+
+.gen-btn {
+  position: relative;
+  padding: 5px;
+  border-radius: 14px;
+  background: linear-gradient(#8b74ff, #4b36c9);
+  box-shadow: 0 0 0 3px #1b1650, 0 8px 0 #1b1650, 0 0 30px rgb(124 92 255 / 0.55);
+  transition: transform 70ms steps(1), box-shadow 70ms steps(1);
+}
+.gen-btn > span {
+  display: flex; align-items: center; gap: 18px;
+  padding: 18px 34px;
+  border-radius: 10px;
+  border: 2px solid #c9bcff;
+  background: linear-gradient(#3b2aa8, #2a1f86);
+  color: #f1ecff; font-size: 19px; letter-spacing: 0.06em;
+  text-shadow: 3px 3px 0 #120d40;
+}
+.gen-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 0 3px #1b1650, 0 10px 0 #1b1650, 0 0 44px rgb(124 92 255 / 0.85); }
+.gen-btn:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 3px #1b1650, 0 2px 0 #1b1650; }
+.gen-btn:disabled { filter: saturate(0.5) brightness(0.75); }
+.gen-btn .gen-arrows { font-style: normal; color: #8f80e0; animation: blink 0.9s steps(2) infinite; }
+
+/* card back: dark tile, a frame with corner ornaments and a ringed "?" */
+.rcard-back2 {
+  position: absolute; inset: 0; backface-visibility: hidden;
+  border-radius: 10px; overflow: hidden;
+  border: 3px solid #8f86c4;
+  box-shadow: inset 0 0 0 3px #0b0920, inset 0 0 0 5px #3b3570;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(124 92 255 / 0.12), transparent 60%),
+    repeating-linear-gradient(45deg, #151233 0 6px, #11102b 6px 12px);
+  display: grid; place-items: center;
+}
+.rcard-ring {
+  display: grid; place-items: center;
+  width: 104px; height: 104px; border-radius: 50%;
+  border: 2px solid #5a5296;
+  box-shadow: 0 0 0 6px rgb(0 0 0 / 0.25), inset 0 0 0 4px rgb(0 0 0 / 0.3);
+}
+.rcard-back2 .corner { position: absolute; width: 18px; height: 18px; border: 2px solid #8f86c4; }
+.rcard-back2 .tl { top: 8px; left: 8px; border-right: 0; border-bottom: 0; }
+.rcard-back2 .tr { top: 8px; right: 8px; border-left: 0; border-bottom: 0; }
+.rcard-back2 .bl { bottom: 8px; left: 8px; border-right: 0; border-top: 0; }
+.rcard-back2 .br { bottom: 8px; right: 8px; border-left: 0; border-top: 0; }
+.rcard-rolling .rcard-inner { animation: card-shake 0.16s steps(2) infinite; animation-delay: calc(var(--i) * 40ms); }
+@keyframes card-shake { 50% { transform: translate(2px, -3px) rotate(-1deg); } }
+.rcard-rolling .rcard-back2 { border-color: #c9bcff; box-shadow: inset 0 0 0 3px #0b0920, inset 0 0 0 5px #7c5cff, 0 0 26px rgb(140 110 255 / 0.7); }
+
+/* slot-machine letters */
+.reel-box { display: inline-block; overflow: hidden; vertical-align: bottom; }
+.reel-ch { display: inline-block; animation: reel-tick 55ms steps(2); }
+.reel-landed { animation: reel-land 0.28s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes reel-tick { from { transform: translateY(-55%); opacity: 0.5; } }
+@keyframes reel-land { from { transform: translateY(-80%); } }
+.clock-digits { text-shadow: 3px 3px 0 #000, 0 0 12px rgb(180 160 255 / 0.5); }
+@media (prefers-reduced-motion: reduce) {
+  .reel-ch, .reel-landed, .rcard-rolling .rcard-inner, .gen-btn .gen-arrows { animation: none !important; }
 }

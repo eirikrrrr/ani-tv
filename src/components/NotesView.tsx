@@ -5,7 +5,7 @@ import { Copy, NotebookPen, Pencil, Play, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { episodeNotes, toMarkdown, useNotes, type Note } from "../notes";
 import { Empty } from "./Media";
-import { EditBox, NoteText, TimeChip } from "./NotesPanel";
+import { EditBox, NoteImage, NoteText, TimeChip } from "./NotesPanel";
 import { t, tn } from "../i18n";
 
 type Group = { mediaId: number; series: string; cover: string | null; episodes: { episode: number; notes: Note[] }[]; last: number };
@@ -115,9 +115,12 @@ export function NotesView(props: {
                           }}
                           onCancel={() => setEditing(null)}
                         />
-                      ) : (
+                      ) : n.text ? (
                         <NoteText text={n.text} onTime={(t) => props.onPlay(n, t)} />
+                      ) : (
+                        !n.image && <span className="text-muted">—</span>
                       )}
+                      {n.image && <NoteImage name={n.image} className="mt-2 w-[260px] max-w-full" />}
                     </div>
                     <span className="flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
                       <button onClick={() => setEditing(n.id)} title={t("Editar")} className="grid size-8 place-items-center rounded-full hover:bg-panel">

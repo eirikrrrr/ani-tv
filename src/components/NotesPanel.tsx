@@ -2,9 +2,10 @@
 // time a link that seeks there, and a composer that stamps the note with
 // the moment you started writing it.
 
-import { Clock, NotebookPen, Pencil, Trash2, X } from "lucide-react";
+import { Clock, NotebookPen, Pencil, Trash2, X, Camera } from "lucide-react";
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { formatTime, segments, type Note } from "../notes";
+import { formatTime, segments, type Note, imageUrl } from "../notes";
 import { t } from "../i18n";
 
 /** A note's text with the times written in it as links. */
@@ -53,6 +54,9 @@ export function NotesPanel(props: {
   onUpdate: (id: string, p: { text: string }) => void;
   onRemove: (id: string) => void;
   onClose: () => void;
+  /** save the current frame as a note */
+  onSnap?: () => void;
+  snapping?: boolean;
 }) {
   const [text, setText] = useState("");
   // the moment the user started writing; null = about the whole episode
@@ -87,6 +91,16 @@ export function NotesPanel(props: {
       <header className="flex items-center gap-2 border-b border-white/10 px-5 py-3.5">
         <NotebookPen size={17} className="text-accent" />
         <h3 className="flex-1 text-[15.5px] font-semibold">{t("Notas del episodio")}</h3>
+        {props.onSnap && (
+          <button
+            onClick={props.onSnap}
+            disabled={props.snapping}
+            title={t("Captura del momento (S)")}
+            className="flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[12.5px] hover:bg-white/20 disabled:opacity-50"
+          >
+            <Camera size={14} /> {t("Captura")}
+          </button>
+        )}
         <button onClick={props.onClose} title={t("Cerrar (B)")} className="grid size-8 place-items-center rounded-full hover:bg-white/10">
           <X size={16} />
         </button>
@@ -125,9 +139,17 @@ export function NotesPanel(props: {
                   onCancel={() => setEditing(null)}
                 />
               ) : (
-                <p className="mt-1.5 text-[14px] leading-relaxed text-white/90">
-                  <NoteText text={n.text} onTime={props.onSeek} />
-                </p>
+                n.text && (
+                  <p className="mt-1.5 text-[14px] leading-relaxed text-white/90">
+                    <NoteText text={n.text} onTime={props.onSeek} />
+                  </p>
+                )
+              )}
+              {n.image && <NoteImage name={n.image} className="mt-2 w-full" />}
+              {!n.text && editing !== n.id && (
+                <button onClick={() => setEditing(n.id)} className="mt-1.5 text-[12.5px] text-white/45 hover:text-white">
+                  {t("Añadir un comentario…")}
+                </button>
               )}
             </Item>
           ))
@@ -181,6 +203,36 @@ export function NotesPanel(props: {
         </div>
       </form>
     </aside>
+  );
+}
+
+/** A note's snapshot: a thumbnail that opens full size. */
+export function NoteImage(props: { name: string; className?: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [big, setBig] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    imageUrl(props.name).then((u) => alive && setUrl(u), () => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [props.name]);
+  if (failed) return <p className="mt-2 text-[12px] text-white/40">{t("La captura ya no está")}</p>;
+  if (!url) return <div className={`aspect-video animate-pulse rounded-xl bg-white/10 ${props.className ?? ""}`} />;
+  return (
+    <>
+      <button onClick={() => setBig(true)} className={`block overflow-hidden rounded-xl ring-1 ring-white/10 hover:ring-accent/70 ${props.className ?? ""}`}>
+        <img src={url} alt="" className="aspect-video w-full object-cover" />
+      </button>
+      {big &&
+        createPortal(
+          <div className="fixed inset-0 z-[80] grid place-items-center bg-black/85 p-6" onClick={() => setBig(false)}>
+            <img src={url} alt="" className="max-h-full max-w-full rounded-xl shadow-2xl" />
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

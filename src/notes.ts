@@ -6,7 +6,9 @@
 // Times written inside a note ("en 12:34 aparece…", "1:02:03") are
 // recognised too and become links that jump to that moment.
 
+import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
+import { inTauri } from "./discord";
 import { t } from "./i18n";
 
 export type Note = {
@@ -18,6 +20,8 @@ export type Note = {
   /** seconds into the episode; null = a note about the whole episode */
   time: number | null;
   text: string;
+  /** a snapshot of that moment (file name in the app's notes-shots folder) */
+  image?: string | null;
   createdAt: number;
   updatedAt: number;
 };
@@ -67,10 +71,35 @@ export function useNotes() {
   const update = useCallback((id: string, p: Partial<Pick<Note, "text" | "time">>) => {
     save(load().map((n) => (n.id === id ? { ...n, ...p, updatedAt: Date.now() } : n)));
   }, []);
-  const remove = useCallback((id: string) => save(load().filter((n) => n.id !== id)), []);
+  const remove = useCallback((id: string) => {
+    const gone = load().find((n) => n.id === id);
+    save(load().filter((n) => n.id !== id));
+    if (gone?.image) dropImage(gone.image);
+  }, []);
 
   return { notes, add, update, remove };
 }
+
+// ---- snapshots ---------------------------------------------------------------
+
+/** Saves the player's current frame; returns the file name for Note.image. */
+export const snapshot = () => invoke<string>("player_snapshot");
+
+const images = new Map<string, Promise<string>>();
+/** A snapshot as a data URL (cached). */
+export function imageUrl(name: string): Promise<string> {
+  let p = images.get(name);
+  if (!p) {
+    p = inTauri ? invoke<string>("note_image", { name }) : Promise.reject(new Error("no tauri"));
+    images.set(name, p);
+    p.catch(() => images.delete(name));
+  }
+  return p;
+}
+const dropImage = (name: string) => {
+  images.delete(name);
+  if (inTauri) invoke("note_image_delete", { name }).catch(() => {});
+};
 
 /** Notes of one episode, in playback order (whole-episode notes first). */
 export const episodeNotes = (notes: Note[], mediaId: number, episode: number) =>
@@ -124,7 +153,7 @@ export function toMarkdown(notes: Note[]): string {
     for (const ep of eps) {
       lines.push(`### ${t("Episodio {n}", { n: ep })}`);
       for (const n of episodeNotes(list, mediaId, ep)) {
-        lines.push(`- ${n.time != null ? `**${formatTime(n.time)}** ` : ""}${n.text.replace(/\n/g, " ")}`);
+        lines.push(`- ${n.time != null ? `**${formatTime(n.time)}** ` : ""}${n.text.replace(/\n/g, " ")}${n.image ? ` (${t("captura")}: ${n.image})` : ""}`);
       }
       lines.push("");
     }

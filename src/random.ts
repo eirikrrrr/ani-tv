@@ -60,15 +60,4 @@ export function remember(ms: Media[]) {
 }
 
 /** `n` different series (fewer when the filters leave fewer). */
-export async function roll(f: RandomFilters, n: number): Promise<Media[]> {
-  const out: Media[] = [];
-  const seen = new Set<number>();
-  for (let tries = 0; out.length < n && tries < n * 3; tries++) {
-    const m = await randomMedia({ ...f, exclude: [...f.exclude, ...seen] });
-    if (!m) break;
-    if (seen.has(m.id)) continue;
-    seen.add(m.id);
-    out.push(m);
-  }
-  return out;
-}
+export const roll = (f: RandomFilters, n: number): Promise<Media[]> => randomMedia(f, n);

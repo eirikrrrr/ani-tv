@@ -295,6 +295,9 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
         .arg("--network-timeout=120")
         .arg("--save-position-on-quit=no")
         .arg("--hwdec=auto-safe")
+        // snapshots for notes (player_snapshot)
+        .arg("--screenshot-format=jpg")
+        .arg("--screenshot-jpeg-quality=88")
         .arg("--sub-auto=fuzzy")
         .arg("--volume-max=100");
     if embedded {
@@ -447,6 +450,93 @@ pub fn player_cmd(player: State<'_, Player>, cmd: Vec<Value>) -> Result<(), Stri
     let live = player.live.lock().map_err(|e| e.to_string())?;
     let live = live.as_ref().ok_or("no hay nada reproduciéndose")?;
     live.tx.send(json!({ "command": cmd }).to_string()).map_err(|_| "el reproductor se cerró".to_string())
+}
+
+/// Where note snapshots live (app data folder).
+fn shots_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let d = app.path().app_data_dir().map_err(|e| e.to_string())?.join("notes-shots");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+/// Snapshot names are ours: 16 hex digits + ".jpg" (nothing else is read
+/// or deleted through these commands).
+fn shot_name_ok(name: &str) -> bool {
+    name.len() == 20 && name.ends_with(".jpg") && name[..16].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Saves the current frame (with subtitles) for a note; returns its name.
+#[tauri::command]
+pub async fn player_snapshot(app: AppHandle, player: State<'_, Player>) -> Result<String, String> {
+    let mut b = [0u8; 8];
+    getrandom::fill(&mut b).map_err(|e| e.to_string())?;
+    let name = format!("{}.jpg", b.iter().map(|x| format!("{x:02x}")).collect::<String>());
+    let path = shots_dir(&app)?.join(&name);
+    {
+        let live = player.live.lock().map_err(|e| e.to_string())?;
+        let live = live.as_ref().ok_or("no hay nada reproduciéndose")?;
+        let cmd = json!({ "command": ["screenshot-to-file", path.to_string_lossy(), "subtitles"] });
+        live.tx.send(cmd.to_string()).map_err(|_| "el reproductor se cerró".to_string())?;
+    }
+    // mpv writes the file a moment later: wait until it is there and complete
+    let mut last = 0u64;
+    for _ in 0..40 {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        if let Ok(m) = std::fs::metadata(&path) {
+            if m.len() > 0 && m.len() == last {
+                return Ok(name);
+            }
+            last = m.len();
+        }
+    }
+    Err("no se pudo guardar la captura".into())
+}
+
+/// A note's snapshot as a data URL, for the UI.
+#[tauri::command]
+pub fn note_image(app: AppHandle, name: String) -> Result<String, String> {
+    if !shot_name_ok(&name) {
+        return Err("captura no válida".into());
+    }
+    let bytes = std::fs::read(shots_dir(&app)?.join(&name)).map_err(|_| "la captura ya no está".to_string())?;
+    Ok(format!("data:image/jpeg;base64,{}", base64(&bytes)))
+}
+
+#[tauri::command]
+pub fn note_image_delete(app: AppHandle, name: String) -> Result<(), String> {
+    if !shot_name_ok(&name) {
+        return Err("captura no válida".into());
+    }
+    let _ = std::fs::remove_file(shots_dir(&app)?.join(&name));
+    Ok(())
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn base64_and_names() {
+        assert_eq!(super::base64(b""), "");
+        assert_eq!(super::base64(b"f"), "Zg==");
+        assert_eq!(super::base64(b"fo"), "Zm8=");
+        assert_eq!(super::base64(b"foo"), "Zm9v");
+        assert_eq!(super::base64(b"foobar"), "Zm9vYmFy");
+        assert!(super::shot_name_ok("0123456789abcdef.jpg"));
+        assert!(!super::shot_name_ok("../../etc/passwd.jpg"));
+        assert!(!super::shot_name_ok("0123456789abcdeg.jpg"));
+    }
 }
 
 /// Toggles fullscreen of the app window (the player follows it). Returns

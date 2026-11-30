@@ -5,6 +5,7 @@ import "@fontsource/press-start-2p/400.css";
 import { Fx } from "./Fx";
 import {
   Dices,
+  Sparkles,
   Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
@@ -202,8 +203,11 @@ export function Sidebar(props: {
       <div className="px-3 pt-2 pb-6">
         <Logo />
       </div>
+      <nav className="flex flex-col gap-1">{NAV.map(item)}</nav>
+      <h3 className="mt-5 mb-2.5 flex items-center gap-2 px-3 text-[15px] font-medium">
+        <Sparkles size={17} className="text-accent" /> {t("Especial")}
+      </h3>
       <RetroRandom on={props.view === "random"} onClick={() => props.onView("random")} />
-      <nav className="mt-2 flex flex-col gap-1">{NAV.map(item)}</nav>
       <div className="mx-4 my-4 h-px bg-gradient-to-r from-transparent via-line to-transparent" />
       <nav className="flex flex-col gap-1">{NAV2.map(item)}</nav>
 
