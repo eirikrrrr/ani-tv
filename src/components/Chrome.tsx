@@ -252,12 +252,33 @@ export function Sidebar(props: {
   );
 }
 
+/** A small four-point pixel star (gold, with a light core) that twinkles. */
+function PixelStar() {
+  // 11×11: the long arms, a thicker middle and a white centre
+  const gold = [[5, 0], [5, 1], [5, 2], [5, 3], [5, 7], [5, 8], [5, 9], [5, 10], [0, 5], [1, 5], [2, 5], [3, 5], [7, 5], [8, 5], [9, 5], [10, 5], [4, 4], [6, 4], [4, 6], [6, 6]];
+  const light = [[5, 4], [4, 5], [6, 5], [5, 6]];
+  return (
+    <svg viewBox="0 0 11 11" width="22" height="22" className="pixel-star ml-auto shrink-0" shapeRendering="crispEdges" aria-hidden>
+      {gold.map(([x, y]) => (
+        <rect key={`g${x}-${y}`} x={x} y={y} width="1" height="1" fill="#ffc23d" />
+      ))}
+      {light.map(([x, y]) => (
+        <rect key={`l${x}-${y}`} x={x} y={y} width="1" height="1" fill="#fff1b8" />
+      ))}
+      <rect x="5" y="5" width="1" height="1" fill="#ffffff" />
+    </svg>
+  );
+}
+
 /** The sidebar's way into the arcade: a nav row with a thin red frame and
  *  the arcade's pixel font, calm like the rest of the UI. */
 function RetroRandom(props: { on: boolean; onClick: () => void }) {
   return (
-    <button onClick={props.onClick} className={`retro-nav ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
+    <button
+      onClick={props.onClick}
+      className={`retro-nav flex h-11 shrink-0 items-center rounded-xl border border-accent bg-transparent pr-2 pl-4 ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
       <b className="font-pixel text-[16px] tracking-wider">{t("ALEATORIO")}</b>
+      <PixelStar />
     </button>
   );
 }

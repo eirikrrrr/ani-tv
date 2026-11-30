@@ -984,17 +984,25 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 .pull-thumb { border: 3px solid; border-radius: 6px; overflow: hidden; transition: transform 80ms steps(2); }
 .pull-thumb:hover { transform: translateY(-3px); }
 
-/* the sidebar's arcade button: a nav row with a thin red frame */
+/* the sidebar's arcade button: a thin red frame, no fill, pixel letters
+   and a twinkling pixel star at the end */
 .retro-nav {
   display: flex; align-items: center;
-  height: 38px; padding: 0 16px;
-  border: 1px solid rgb(229 22 42 / 0.55);
+  height: 40px; padding: 0 12px 0 16px;
+  border: 1px solid var(--atv-accent);
   border-radius: 12px;
-  color: var(--atv-text, inherit);
-  transition: background-color 120ms, border-color 120ms;
+  background: transparent;
+  transition: border-color 120ms, box-shadow 120ms;
 }
-.retro-nav:hover { background: var(--atv-accent-soft); border-color: var(--atv-accent); }
-.retro-nav-on { background: var(--atv-accent-soft); border-color: var(--atv-accent); color: var(--atv-accent); }
+.retro-nav:hover { box-shadow: 0 0 0 1px var(--atv-accent); }
+.retro-nav-on { box-shadow: 0 0 0 1px var(--atv-accent); }
+.pixel-star { animation: star-twinkle 2.8s steps(1) infinite; filter: drop-shadow(0 0 3px rgb(255 194 61 / 0.6)); }
+@keyframes star-twinkle {
+  0%, 82%, 100% { transform: scale(1); opacity: 1; }
+  86% { transform: scale(1.25) rotate(45deg); opacity: 1; }
+  90% { transform: scale(0.8); opacity: 0.6; }
+}
+@media (prefers-reduced-motion: reduce) { .pixel-star { animation: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .arcade-title, .retro-nav, .retro-label, .retro-dice, .blink, .crt-shake, .kitsu canvas, .rarity-5, .rcard { animation: none !important; }
