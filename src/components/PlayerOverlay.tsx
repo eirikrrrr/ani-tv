@@ -77,6 +77,14 @@ function reduce(s: Mpv, e: MpvEvent): Mpv {
   }
 }
 
+type RoomOverlay = {
+  inRoom: boolean;
+  host: boolean;
+  drift: number | null;
+  chat: { key: string; name: string; text: string; mine: boolean }[];
+  reactions: { key: string; name: string; emoji: string }[];
+};
+
 export function fmtTime(t: number | null): string {
   if (t == null || !isFinite(t)) return "--:--";
   const s = Math.max(0, Math.floor(t));
@@ -114,6 +122,16 @@ export default function PlayerOverlay() {
   const [ripple, setRipple] = useState<{ side: "left" | "right"; text: string; key: number } | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [notesOpen, setNotesOpen] = useState(false);
+  // watch together: the room's last chat lines and reactions, from the main window
+  const [room, setRoom] = useState<RoomOverlay | null>(null);
+  const [roomText, setRoomText] = useState("");
+  useEffect(() => {
+    const un = listen<RoomOverlay>("room-overlay", (e) => setRoom(e.payload.inRoom ? e.payload : null));
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+  const roomSend = (kind: "react" | "chat", value: string) => emitTo("main", "room-send", { kind, value }).catch(() => {});
   const notesApi = useNotes();
   const myNotes = info ? episodeNotes(notesApi.notes, info.mediaId, info.episode) : [];
   const hideTimer = useRef<number | undefined>(undefined);
@@ -428,6 +446,56 @@ export default function PlayerOverlay() {
             </>
           )}
         </div>
+      )}
+
+      {/* watch together */}
+      {room && (
+        <>
+          <div className="pointer-events-none absolute top-20 left-6 flex max-w-[360px] flex-col gap-1.5">
+            {room.chat.map((c) => (
+              <p key={c.key} className="room-line w-fit rounded-2xl bg-black/55 px-3 py-1.5 text-[14px] backdrop-blur-md">
+                <b className={c.mine ? "text-accent" : "text-white/80"}>{c.name}</b> {c.text}
+              </p>
+            ))}
+          </div>
+          <div className="pointer-events-none absolute right-8 bottom-40 flex flex-col items-end gap-1">
+            {room.reactions.map((x) => (
+              <span key={x.key} className="reaction-float flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[13px] backdrop-blur-md">
+                <span className="text-[24px]">{x.emoji}</span> {x.name}
+              </span>
+            ))}
+          </div>
+          {visible && (
+            <div className="absolute top-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/55 p-1.5 ring-1 ring-white/10 backdrop-blur-xl">
+              {!room.host && room.drift != null && (
+                <span className={`px-2 text-[12.5px] ${Math.abs(room.drift) <= 1.5 ? "text-emerald-400" : "text-amber-400"}`}>
+                  {Math.abs(room.drift) <= 1.5 ? t("en sync") : `${room.drift > 0 ? "+" : ""}${room.drift.toFixed(1)} s`}
+                </span>
+              )}
+              {["❤️", "😂", "😮", "😭", "🔥", "👏"].map((e) => (
+                <button key={e} onClick={() => roomSend("react", e)} className="grid size-9 place-items-center rounded-full text-[19px] transition-transform hover:scale-125">
+                  {e}
+                </button>
+              ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (roomText.trim()) roomSend("chat", roomText);
+                  setRoomText("");
+                }}
+              >
+                <input
+                  value={roomText}
+                  onChange={(e) => setRoomText(e.target.value)}
+                  onFocus={poke}
+                  maxLength={500}
+                  placeholder={t("Escribe un mensaje…")}
+                  className="h-9 w-44 rounded-full bg-white/10 px-3 text-[14px] text-white outline-none placeholder:text-white/40 focus:w-64 focus:bg-white/15"
+                />
+              </form>
+            </div>
+          )}
+        </>
       )}
 
       {/* notes */}

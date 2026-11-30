@@ -2,14 +2,14 @@
 // "continue watching", and the floating dock used on narrow windows.
 
 import {
-  Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo } from "lucide-react";
+  Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
 import type { DiscordStatus } from "../discord";
 import type { Progress, Theme } from "../store";
 import { t } from "../i18n";
 
-export type ViewKind = "home" | "explore" | "favorites" | "notes" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist";
+export type ViewKind = "home" | "explore" | "favorites" | "notes" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist" | "room";
 
 export function Logo() {
   return (
@@ -160,6 +160,7 @@ const NAV: { kind: ViewKind; label: string; icon: ReactNode }[] = [
   { kind: "favorites", label: t("Favoritos"), icon: <Heart size={19} /> },
   { kind: "notes", label: t("Notas"), icon: <NotebookPen size={19} /> },
   { kind: "stats", label: t("Estadísticas"), icon: <BarChart3 size={19} /> },
+  { kind: "room", label: t("Ver juntos"), icon: <Users size={19} /> },
 ];
 const NAV2: { kind: ViewKind; label: string; icon: ReactNode }[] = [
   { kind: "addons", label: "Addons", icon: <Puzzle size={19} /> },

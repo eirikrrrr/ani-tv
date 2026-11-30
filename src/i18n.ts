@@ -63,6 +63,8 @@ const ERR_PATTERNS: [RegExp, string][] = [
   [/^Discord no está abierto o no responde \((.+)\)$/, "Discord is not open or not answering ($1)"],
   [/^Discord rechazó la actualización \((.+)\)$/, "Discord rejected the update ($1)"],
   [/^la TV no responde: (.+)$/, "the TV is not answering: $1"],
+  [/^no se pudo abrir la sala: (.+)$/, "could not open the room: $1"],
+  [/^no se pudo entrar en la sala: (.+)$/, "could not join the room: $1"],
   [/^la TV rechazó «(.+)»: (.+)$/, "the TV rejected “$1”: $2"],
 ];
 

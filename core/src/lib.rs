@@ -8,11 +8,13 @@
 //! - `torrent`: torrent streaming (librqbit) served on a local URL for the player.
 //! - `rank`: match releases to an episode and order them by preferences.
 //! - `dlna`: find smart TVs on the network and play on them (UPnP AV).
+//! - `room`: watch-together rooms on the local network (relay + discovery).
 
 pub mod addons;
 pub mod discord;
 pub mod dlna;
 pub mod rank;
 pub mod release;
+pub mod room;
 pub mod sources;
 pub mod torrent;

@@ -1,5 +1,5 @@
 import { Heart, SearchX } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { currentSeason, genreLabel, GENRES, list, type ListQuery, type Media } from "./anilist";
 import { Dock, Sidebar, TopBar, type ViewKind } from "./components/Chrome";
 import { Details, Empty, Hero, NowWatching, PosterGrid, Reveal, SectionTitle, WideRow, type Now } from "./components/Media";
@@ -23,6 +23,9 @@ import { DEFAULT_LOOK, DEFAULT_PLAYBACK, toSaved, useStored, type DiscordSetting
 import * as resume from "./resume";
 import { offlineRanked, toOfflineRelease, useOffline } from "./offline";
 import { search as searchSources } from "./sources";
+import { useRoom, type HostSync, type RoomPlay } from "./rooms";
+import { RoomView } from "./components/RoomView";
+import { emitTo, listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 
 const CATEGORIES: { id: string; label: string; badge: string; q: ListQuery }[] = [
@@ -242,6 +245,115 @@ export default function App() {
     setPick(null);
   };
 
+  // ---- watch together (rooms) ----------------------------------------------
+  const [roomName, setRoomName] = useStored("roomName", "");
+  const [drift, setDrift] = useState<number | null>(null);
+  const local = useRef<{ pos: number | null; paused: boolean }>({ pos: null, paused: false });
+  /** a guest: open what the host plays (from disk when downloaded) */
+  const playFromRoom = (p: RoomPlay, at: number | null) => {
+    const ready = offline.ready(p.media.id, p.episode);
+    const release: Ranked = ready
+      ? offlineRanked(ready)
+      : { ...offlineRanked({ id: "", media: p.media, episode: p.episode, release: p.release, state: "done", addedAt: 0, path: null }), ...p.release, url: p.release.url };
+    setPick(null);
+    setSession({ target: { media: p.media, episode: p.episode, start: at && at > 1 ? at : 0 }, release, key: Date.now() });
+  };
+  const applySync = (s: HostSync) => {
+    if (!sessionRef.current) return;
+    const target = s.pos + (s.playing ? 0.2 : 0);
+    const { pos, paused } = local.current;
+    if (pos == null) return; // still loading: the start position comes from the host
+    const d = pos - target;
+    setDrift(d);
+    if (Math.abs(d) > 1.5) player.cmd("seek", target, "absolute");
+    if (s.playing === paused) player.cmd("set_property", "pause", !s.playing);
+  };
+  const room = useRoom({
+    name: roomName.trim() || t("Invitado"),
+    onPlay: (p) => playFromRoom(p, roomRef.current?.hostSync?.pos ?? null),
+    onSync: (s) => applySync(s),
+    notify,
+  });
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const inRoom = !!room.room;
+  const isHost = !!room.room?.host;
+
+  // the host: what starts playing starts for everybody
+  useEffect(() => {
+    if (!isHost || !session) return;
+    const { media, episode } = session.target;
+    const saved = offline.ready(media.id, episode)?.release;
+    const r = session.release;
+    room.announce({
+      media,
+      episode,
+      release: saved
+        ? { ...saved, url: null }
+        : { ...toOfflineRelease(r), url: r.url && /^https?:\/\//.test(r.url) ? r.url : null },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, session?.key]);
+
+  // everybody: follow the player (position, pause) for sync and status
+  useEffect(() => {
+    if (!inRoom || !session) {
+      room.setStatus("idle");
+      local.current = { pos: null, paused: false };
+      setDrift(null);
+      return;
+    }
+    room.setStatus("loading");
+    let lastSent = 0;
+    const un = player.onMpv((e) => {
+      if (e.event !== "property-change") return;
+      if (e.name === "pause" && typeof e.data === "boolean") {
+        local.current.paused = e.data;
+        if (isHost && local.current.pos != null) room.sync(!e.data, local.current.pos);
+      }
+      if (e.name === "time-pos" && typeof e.data === "number") {
+        const prev = local.current.pos;
+        local.current.pos = e.data;
+        room.setStatus("playing");
+        // the host: a seek is sent at once, otherwise every 2 s
+        if (isHost && (prev == null || Math.abs(e.data - prev) > 3 || Date.now() - lastSent > 2000)) {
+          lastSent = Date.now();
+          room.sync(!local.current.paused, e.data);
+        }
+        // a guest that just started: jump to the host
+        if (!isHost && prev == null && roomRef.current.hostSync) applySync(roomRef.current.hostSync);
+      }
+    });
+    return () => {
+      un.then((f) => f());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inRoom, isHost, session?.key]);
+
+  // the embedded player's controls show the room (chat lines, reactions)
+  useEffect(() => {
+    if (!discord.inTauri) return;
+    emitTo(player.OVERLAY, "room-overlay", {
+      inRoom,
+      host: isHost,
+      drift,
+      chat: room.chat.filter((c) => !c.system).slice(-4).map((c) => ({ key: c.key, name: c.name, text: c.text, mine: c.id === room.me })),
+      reactions: room.reactions,
+    }).catch(() => {});
+  }, [inRoom, isHost, drift, room.chat, room.reactions, room.me]);
+  useEffect(() => {
+    if (!discord.inTauri) return;
+    const un = listen<{ kind: "react" | "chat"; value: string }>("room-send", (e) => {
+      if (e.payload.kind === "react") roomRef.current.react(e.payload.value);
+      else roomRef.current.say(e.payload.value);
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  }, []);
+
   // speed limits follow what is happening: watching or only sharing
   const watching = !!session;
   useEffect(() => {
@@ -372,6 +484,18 @@ export default function App() {
       );
       break;
     }
+    case "room":
+      content = (
+        <RoomView
+          room={room}
+          name={roomName}
+          onName={setRoomName}
+          notify={notify}
+          drift={drift}
+          onWatch={!isHost && room.current && !session ? () => playFromRoom(room.current!, room.hostSync?.pos ?? null) : null}
+        />
+      );
+      break;
     case "stats":
       content = <StatsView onOpen={openDetail} notify={notify} />;
       break;
@@ -518,7 +642,10 @@ export default function App() {
           onPlaying={() => watch(session.target.media, session.target.episode)}
           onWatched={() => markWatched(session.target.media, session.target.episode)}
           onNext={
-            // the queue first (a playlist, "play next"), else the series' next episode
+            // a guest follows the host: no next of its own
+            inRoom && !isHost
+              ? null
+              : // the queue first (a playlist, "play next"), else the series' next episode
             library.queue.length > 0
               ? () => {
                   const q = library.shift();

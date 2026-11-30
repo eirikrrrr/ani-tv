@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 mod cast;
 mod player;
+mod room;
 
 use anime_tv_core::discord::{Discord, Idle, Presence};
 use anime_tv_core::rank::{rank, Prefs, Ranked, Wanted};
@@ -132,6 +133,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .manage(player::Player::default())
+        .manage(room::Rooms::default())
         .invoke_handler(tauri::generate_handler![
             discord_connect,
             discord_set,
@@ -154,6 +156,10 @@ pub fn run() {
             cast::cast_cmd,
             cast::cast_status,
             cast::cast_stop,
+            room::room_create,
+            room::room_join,
+            room::room_send,
+            room::room_leave,
             player::engine_started,
             player::play_launch,
             player::play_stop,
