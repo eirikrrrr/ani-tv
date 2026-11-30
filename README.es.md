@@ -124,7 +124,7 @@ alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añ
 - [x] **alpha.9**: panel de estadísticas local (compartido, descargado, visto)
 - [x] **alpha.10**: listas y cola de reproducción
 - [x] **alpha.11**: continuar donde lo dejaste, siguiente episodio automático
-- [ ] **alpha.12**: cola de descargas, ver sin conexión
+- [x] **alpha.12**: cola de descargas, ver sin conexión
 - [ ] **alpha.13**: enviar a la smart TV (DLNA)
 - [ ] **alpha.14**: rooms para ver con amigos en la red local
 - [ ] Chromecast e invitados por navegador en las rooms (ffmpeg) · rooms por internet
