@@ -8,7 +8,7 @@ import "@fontsource/dotgothic16/400.css";
 import { Check, ChevronDown, Dices, Info, ListPlus, Play, RotateCcw, Star } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatLabel, genreLabel, GENRES, list, onAniListWait, type Media, type RandomFilters } from "../anilist";
+import { formatLabel, genreLabel, GENRES, list, type Media, type RandomFilters } from "../anilist";
 import { DEFAULT_FILTERS, history, rarityOf, RARITY_LABEL, remember, roll, type Pull, type Rarity } from "../random";
 import { useStored } from "../store";
 import { Fx, preloadFx } from "./Fx";
@@ -32,6 +32,42 @@ const px = (s: string) => s;
 /** Up to `n` characters, cut at a word when possible, with "…". */
 const short = (s: string, n: number) => (s.length <= n ? s : `${(s.slice(0, n).match(/^(.*\S)\s/)?.[1] ?? s.slice(0, n - 1)).trim()}…`);
 const SCENE = 230;
+
+/** Rolls allowed per minute (each one asks AniList a few pages). */
+const ROLLS_PER_MIN = 3;
+const ROLLS = "atv.randomRolls";
+function recentRolls(): number[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ROLLS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x: number) => Date.now() - x < 60_000) : [];
+  } catch {
+    return [];
+  }
+}
+/** Seconds until the next roll is allowed (0 = now). */
+function lockLeft(): number {
+  const r = recentRolls();
+  return r.length < ROLLS_PER_MIN ? 0 : Math.ceil((60_000 - (Date.now() - r[0])) / 1000);
+}
+function takeRoll() {
+  try {
+    localStorage.setItem(ROLLS, JSON.stringify([...recentRolls(), Date.now()]));
+  } catch {
+    /* storage unavailable: no limit */
+  }
+}
+
+/** A pixel padlock. */
+function PixelLock() {
+  return (
+    <svg viewBox="0 0 12 14" width="26" height="30" shapeRendering="crispEdges" aria-hidden className="shrink-0">
+      <path d="M3 1h6v1h1v4H9V2H3v4H2V2h1z" fill="#c9bcff" />
+      <rect x="1" y="6" width="10" height="7" fill="#ffd23f" />
+      <rect x="1" y="12" width="10" height="1" fill="#c99a1e" />
+      <rect x="5" y="8" width="2" height="3" fill="#5a3a0a" />
+    </svg>
+  );
+}
 
 preloadFx(["magic-motes", "power-up-aura", "magic-circle", "star-burst-pickup", "shockwave-ring", "lightning-strike", "firework-burst", "divine-beam", "holy-nova", "halo-crown", "blessed", "treasure-glint"]);
 
@@ -63,10 +99,15 @@ export function RandomView(props: {
       () => {},
     );
   }, []);
-  // AniList asks to wait (30 requests a minute): seconds left, shown with a cancel
-  const [waitFor, setWaitFor] = useState(0);
-  useEffect(() => onAniListWait(setWaitFor), []);
-  /** each roll's id: a cancelled roll's late answer is ignored */
+  // a few rolls a minute (AniList answers 30 requests a minute); past that
+  // the button shows a padlock and the time until the next roll
+  const [lockedFor, setLockedFor] = useState(() => lockLeft());
+  useEffect(() => {
+    if (lockedFor <= 0) return;
+    const timer = setInterval(() => setLockedFor(lockLeft()), 1000);
+    return () => clearInterval(timer);
+  }, [lockedFor > 0]);
+  /** each roll's id: a late answer of an old roll is ignored */
   const rollId = useRef(0);
   const timers = useRef<number[]>([]);
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
@@ -78,6 +119,14 @@ export function RandomView(props: {
 
   const start = () => {
     if (busy) return;
+    if (!props.demo) {
+      if (lockLeft() > 0) {
+        setLockedFor(lockLeft());
+        return;
+      }
+      takeRoll();
+      setLockedFor(lockLeft());
+    }
     timers.current.forEach(clearTimeout);
     timers.current = [];
     setError(null);
@@ -116,15 +165,6 @@ export function RandomView(props: {
         setPhase("error");
       },
     );
-  };
-
-  const cancel = () => {
-    rollId.current++;
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-    setCards([]);
-    setFlipped(0);
-    setPhase("idle");
   };
 
   useEffect(() => {
@@ -207,25 +247,30 @@ export function RandomView(props: {
           <p className="font-pixel relative z-10 mx-auto mt-4 w-[80%] text-center text-[16px] leading-5 text-[#ff8fb1]">{px(t("NADA CON ESOS FILTROS. ¡QUITA ALGUNO!"))}</p>
         )}
         {phase === "error" && <p className="relative z-10 mx-auto mt-4 w-[80%] text-center text-[14px] text-amber-300">{error}</p>}
-        {phase === "rolling" && waitFor > 0 && (
-          <div className="font-pixel relative z-30 mx-auto mt-5 flex w-fit items-center gap-4 rounded-lg border-2 border-dashed border-[#4a4290] bg-[#0b0920]/90 px-4 py-2 text-[16px] text-[#ffd23f]">
-            {px(t("AniList pide esperar {s} s…", { s: waitFor }))}
-            <button onClick={cancel} className="rounded border border-white/30 px-2 text-white hover:bg-white/10">
-              {px(t("Cancelar"))}
-            </button>
-          </div>
-        )}
+
 
         {/* ---- the big button ---- */}
         <div className="relative z-20 mt-10 flex justify-center">
           {phase === "rolling" && <Fx name="magic-circle" scale={5} loop className="absolute top-[45%] left-1/2 -z-10 -translate-x-1/2 opacity-90" />}
-          <button onClick={start} disabled={busy} className="gen-btn font-pixel">
-            <span>
-              <i className="gen-arrows">{">>"}</i>
-              <Dices size={26} />
-              {px(t("COMENZAR"))}
-              <i className="gen-arrows">{"<<"}</i>
-            </span>
+          <button
+            onClick={start}
+            disabled={busy || lockedFor > 0}
+            className={`gen-btn font-pixel ${lockedFor > 0 ? "gen-locked" : ""}`}
+            title={lockedFor > 0 ? t("Límite de {n} tiradas por minuto", { n: ROLLS_PER_MIN }) : undefined}
+          >
+            {lockedFor > 0 ? (
+              <span>
+                <PixelLock />
+                {`${Math.floor(lockedFor / 60)}:${String(lockedFor % 60).padStart(2, "0")}`}
+              </span>
+            ) : (
+              <span>
+                <i className="gen-arrows">{">>"}</i>
+                <Dices size={26} />
+                {px(t("COMENZAR"))}
+                <i className="gen-arrows">{"<<"}</i>
+              </span>
+            )}
           </button>
         </div>
       </section>
@@ -451,7 +496,7 @@ function Card(props: { media: Media | null; rarity: Rarity; open: boolean; selec
       className={`rcard relative h-[240px] w-[160px] shrink-0 ${props.selected ? "rcard-selected" : ""} ${props.rolling ? "rcard-rolling" : ""}`}
       style={{ "--i": props.index } as CSSProperties}
     >
-      {props.rolling && <Fx name="power-up-aura" scale={3} className="absolute top-[calc(100%-90px)] left-1/2 z-10 -translate-x-1/2 opacity-90" delay={props.index * 90} />}
+      {props.rolling && <Fx name="power-up-aura" scale={3} className="absolute top-[calc(100%-98px)] left-1/2 z-10 -translate-x-1/2 opacity-90" delay={props.index * 90} />}
       {props.open && rarity === 5 && (
         <>
           <Fx name="divine-beam" scale={4} className="absolute bottom-1/3 left-1/2 z-20 -translate-x-1/2" />

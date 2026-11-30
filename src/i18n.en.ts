@@ -557,5 +557,5 @@ export const EN: Record<string, string> = {
   "no se pudo guardar la captura": "could not save the snapshot",
   "captura no válida": "invalid snapshot",
   "la captura ya no está": "the snapshot is gone",
-  "AniList pide esperar {s} s…": "AniList asks to wait {s} s…",
+  "Límite de {n} tiradas por minuto": "Limit of {n} rolls a minute",
 };

@@ -1049,7 +1049,8 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
   transition: transform 70ms steps(1), box-shadow 70ms steps(1);
 }
 .gen-btn > span {
-  display: flex; align-items: center; gap: 18px;
+  display: flex; align-items: center; justify-content: center; gap: 18px;
+  min-width: 360px;
   padding: 18px 34px;
   border-radius: 10px;
   border: 2px solid #c9bcff;
@@ -1060,6 +1061,8 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 .gen-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 0 3px #1b1650, 0 10px 0 #1b1650, 0 0 44px rgb(124 92 255 / 0.85); }
 .gen-btn:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 0 0 3px #1b1650, 0 2px 0 #1b1650; }
 .gen-btn:disabled { filter: saturate(0.5) brightness(0.75); }
+.gen-btn.gen-locked:disabled { filter: none; background: linear-gradient(#4a4560, #2a2640); box-shadow: 0 0 0 3px #1b1650, 0 8px 0 #1b1650; cursor: not-allowed; }
+.gen-locked > span { background: linear-gradient(#25213f, #1b1832); border-color: #6b6390; color: #ffd23f; }
 .gen-btn .gen-arrows { font-style: normal; color: #8f80e0; animation: blink 0.9s steps(2) infinite; }
 
 /* card back: dark tile, a frame with corner ornaments and a ringed "?" */
