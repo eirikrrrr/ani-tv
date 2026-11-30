@@ -126,8 +126,8 @@ export function NightScene(props: { height: number }) {
           {day ? "☀" : "☾"}
         </span>
         <div>
-          <p className="font-pixel text-[8.5px] tracking-[0.2em] text-white/55">{t("HORA ACTUAL")}</p>
-          <p className="font-pixel clock-digits mt-1.5 text-[26px] leading-none text-[#e4dcff]">
+          <p className="font-pixel text-[16px] tracking-[0.2em] text-white/55">{t("HORA ACTUAL")}</p>
+          <p className="font-pixel clock-digits mt-1.5 text-[32px] leading-none text-[#e4dcff]">
             {hh}
             <span className="blink">:</span>
             {mm}

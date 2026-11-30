@@ -1,7 +1,7 @@
 // App chrome: top bar (search, categories, theme, Discord), sidebar with
 // "continue watching", and the floating dock used on narrow windows.
 
-import "@fontsource/press-start-2p/400.css";
+import "@fontsource/dotgothic16/400.css";
 import { Fx } from "./Fx";
 import {
   Dices,
@@ -274,7 +274,7 @@ function RetroRandom(props: { on: boolean; onClick: () => void }) {
     <button onClick={props.onClick} className={`retro-nav ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
       <span>
         <PixelDice />
-        <b className="font-pixel retro-label text-[11px] tracking-wider">{t("ALEATORIO")}</b>
+        <b className="font-pixel retro-label text-[16px] tracking-wider">{t("ALEATORIO")}</b>
         <Fx name="treasure-glint" scale={1} className="absolute -top-3 -right-3" />
         <Fx name="treasure-glint" scale={1} className="absolute -bottom-4 right-10" delay={600} />
       </span>

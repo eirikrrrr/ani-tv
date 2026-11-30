@@ -871,7 +871,7 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 
 /* ===== Aleatorio: the arcade (pixel art + PVFX effects) ===================== */
 .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
-.font-pixel { font-family: "Press Start 2P", ui-monospace, monospace; letter-spacing: 0.02em; }
+.font-pixel { font-family: "DotGothic16", ui-monospace, monospace; letter-spacing: 0.02em; -webkit-font-smoothing: none; font-smooth: never; }
 
 .arcade {
   background:
@@ -1040,7 +1040,7 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 .count-btn {
   width: 46px; height: 46px;
   border: 2px solid #4a4290; border-radius: 8px;
-  background: #121032; color: #b9b0e8; font-size: 16px;
+  background: #121032; color: #b9b0e8; font-size: 24px;
   box-shadow: 2px 2px 0 #000;
   transition: transform 80ms steps(2);
 }
@@ -1069,7 +1069,7 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
   border-radius: 10px;
   border: 2px solid #c9bcff;
   background: linear-gradient(#3b2aa8, #2a1f86);
-  color: #f1ecff; font-size: 19px; letter-spacing: 0.06em;
+  color: #f1ecff; font-size: 32px; letter-spacing: 0.08em;
   text-shadow: 3px 3px 0 #120d40;
 }
 .gen-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 0 3px #1b1650, 0 10px 0 #1b1650, 0 0 44px rgb(124 92 255 / 0.85); }

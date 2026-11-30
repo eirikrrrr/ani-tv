@@ -4,7 +4,7 @@
 // special each pick is (random.ts). Below: a pixel night city with the time.
 // Pixel-art effects: PVFX Foundry (CC0). Fighters at the bottom: to come.
 
-import "@fontsource/press-start-2p/400.css";
+import "@fontsource/dotgothic16/400.css";
 import { Check, ChevronDown, Dices, Info, ListPlus, Play, RotateCcw, Star } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -27,8 +27,10 @@ const FORMATS: [string, string[]][] = [
 ];
 const SCORES = [60, 70, 80];
 const NO_FILTERS: Saved = { ...DEFAULT_FILTERS, unseen: false, finished: false, count: 5 };
-/** The pixel font has no accented capitals or ¡¿: arcade text goes without, like old games. */
-const px = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[¡¿]/g, "");
+/** Arcade texts (DotGothic16 has accents, Ñ and ¡¿, and Japanese). */
+const px = (s: string) => s;
+/** Up to `n` characters, cut at a word when possible, with "…". */
+const short = (s: string, n: number) => (s.length <= n ? s : `${(s.slice(0, n).match(/^(.*\S)\s/)?.[1] ?? s.slice(0, n - 1)).trim()}…`);
 const SCENE = 230;
 
 preloadFx(["magic-motes", "power-up-aura", "magic-circle", "star-burst-pickup", "shockwave-ring", "lightning-strike", "firework-burst", "divine-beam", "holy-nova", "halo-crown", "blessed", "treasure-glint"]);
@@ -119,16 +121,16 @@ export function RandomView(props: {
         {/* ---- header: title, number of cards, filters ---- */}
         <header className="relative z-10 flex flex-wrap items-start gap-5 p-6 pb-2">
           <div className="min-w-[260px] flex-1">
-            <h1 className="font-pixel leading-[1.15]">
-              <span className="block text-[30px] text-[#f1ecff] drop-shadow-[3px_3px_0_#000]">ANIME</span>
-              <span className="arcade2-title block text-[30px]">
+            <h1 className="font-pixel leading-[1.05]">
+              <span className="block text-[48px] text-[#f1ecff] drop-shadow-[3px_3px_0_#000]">ANIME</span>
+              <span className="arcade2-title block text-[48px]">
                 <Reel key={titleSpin} text={px(t("ALEATORIO"))} delay={titleSpin ? 900 : 200} stagger={70} />
               </span>
             </h1>
-            <p className="font-pixel mt-3 flex items-center gap-2 text-[9.5px] leading-4 tracking-wider text-[#b9b0e8]">
+            <p className="font-pixel mt-3 flex items-center gap-2 text-[16px] leading-4 tracking-wider text-[#b9b0e8]">
               {px(t("PULSA Y DESCUBRE TU PRÓXIMO ANIME"))} <span className="text-[#e5162a]">◆</span>
             </p>
-            <p className="font-pixel mt-3 flex gap-4 text-[9px] text-white/60">
+            <p className="font-pixel mt-3 flex gap-4 text-[16px] text-white/60">
               <span>
                 {px(t("TIRADAS"))} <b className="text-[#7cf7ff]">{pulls.length}</b>
               </span>
@@ -139,7 +141,7 @@ export function RandomView(props: {
           </div>
 
           <div className="dash-panel p-4">
-            <p className="font-pixel mb-3 text-[10px] tracking-wider text-[#d9d2ff]">{px(t("Nº DE CARTAS:"))}</p>
+            <p className="font-pixel mb-3 text-[16px] tracking-wider text-[#d9d2ff]">{px(t("Nº DE CARTAS:"))}</p>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button key={n} disabled={busy} onClick={() => set({ count: n })} className={`count-btn font-pixel ${count === n ? "count-on" : ""}`}>
@@ -157,9 +159,9 @@ export function RandomView(props: {
           {phase === "rolling" && <Fx name="magic-circle" scale={4} className="absolute -bottom-10 left-1/2 -translate-x-1/2 opacity-80" />}
           {slots.map((m, i) => (
             <div key={i} className="flex w-[170px] flex-col items-center gap-3" style={{ "--i": i } as CSSProperties}>
-              <p className="font-pixel flex h-[30px] items-end justify-center text-center text-[10px] leading-[15px] text-[#e9e4ff]">
+              <p className="font-pixel flex h-[44px] items-end justify-center text-center text-[16px] leading-[20px] text-[#e9e4ff]">
                 {m && flipped > i ? (
-                  <Reel text={px(m.title).toUpperCase().slice(0, 34)} delay={150} stagger={28} className="line-clamp-2" />
+                  <Reel text={short(m.title.toUpperCase(), 34)} delay={150} stagger={28} className="line-clamp-2" />
                 ) : phase === "rolling" || (phase === "reveal" && flipped <= i) ? (
                   <Reel text="" spinning length={9} />
                 ) : (
@@ -173,7 +175,7 @@ export function RandomView(props: {
 
         {/* messages */}
         {phase === "empty" && (
-          <p className="font-pixel relative z-10 mx-auto mt-4 w-[80%] text-center text-[11px] leading-5 text-[#ff8fb1]">{px(t("NADA CON ESOS FILTROS. ¡QUITA ALGUNO!"))}</p>
+          <p className="font-pixel relative z-10 mx-auto mt-4 w-[80%] text-center text-[16px] leading-5 text-[#ff8fb1]">{px(t("NADA CON ESOS FILTROS. ¡QUITA ALGUNO!"))}</p>
         )}
         {phase === "error" && <p className="relative z-10 mx-auto mt-4 w-[80%] text-center text-[14px] text-amber-300">{error}</p>}
 
@@ -197,7 +199,7 @@ export function RandomView(props: {
           <div className="min-w-0 flex-1">
             <p className={`rarity-text-${rarity(current)} flex items-center gap-2`}>
               <span className="text-[17px] tracking-[0.15em]">{"★".repeat(rarity(current))}</span>
-              <span className="font-pixel text-[11px]">{px(RARITY_LABEL[rarity(current)].toUpperCase())}</span>
+              <span className="font-pixel text-[16px]">{px(RARITY_LABEL[rarity(current)].toUpperCase())}</span>
             </p>
             <h2 className="mt-2 text-[24px] leading-tight font-semibold">{current.title}</h2>
             <p className="mt-1 text-[14.5px] text-muted">
@@ -305,7 +307,7 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
             }}
             className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded px-2 text-left hover:bg-white/5"
           >
-            <span className="font-pixel shrink-0 text-[9.5px] tracking-wider text-[#d9d2ff]">{px(r.label.toUpperCase())}</span>
+            <span className="font-pixel shrink-0 text-[16px] tracking-wider text-[#d9d2ff]">{px(r.label.toUpperCase())}</span>
             <span className={`min-w-0 flex-1 truncate text-[12.5px] ${r.on ? "text-white" : "text-white/40"}`}>({r.value})</span>
             <ChevronDown size={15} className="shrink-0 text-white/60" />
           </button>
@@ -337,7 +339,7 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
           )}
           {open === "more" && (
             <>
-              <p className="font-pixel px-3 pt-2 pb-1 text-[8.5px] text-[#7cf7ff]">{px(t("FORMATO"))}</p>
+              <p className="font-pixel px-3 pt-2 pb-1 text-[16px] text-[#7cf7ff]">{px(t("FORMATO"))}</p>
               {FORMATS.map(([label, list]) => {
                 const on = list.every((x) => f.formats.includes(x));
                 return (
@@ -346,14 +348,14 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
                   </Opt>
                 );
               })}
-              <p className="font-pixel px-3 pt-3 pb-1 text-[8.5px] text-[#7cf7ff]">{px(t("DURACIÓN"))}</p>
+              <p className="font-pixel px-3 pt-3 pb-1 text-[16px] text-[#7cf7ff]">{px(t("DURACIÓN"))}</p>
               <Opt on={f.length === "short"} onClick={() => set({ length: f.length === "short" ? null : "short" })}>
                 {t("Corta (≤13)")}
               </Opt>
               <Opt on={f.length === "long"} onClick={() => set({ length: f.length === "long" ? null : "long" })}>
                 {t("Larga (25+)")}
               </Opt>
-              <p className="font-pixel px-3 pt-3 pb-1 text-[8.5px] text-[#7cf7ff]">{px(t("NOTA MÍNIMA"))}</p>
+              <p className="font-pixel px-3 pt-3 pb-1 text-[16px] text-[#7cf7ff]">{px(t("NOTA MÍNIMA"))}</p>
               {SCORES.map((sc) => (
                 <Opt key={sc} on={f.minScore === sc} onClick={() => set({ minScore: f.minScore === sc ? null : sc })}>
                   ★ {sc / 10}+
@@ -367,7 +369,7 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
           )}
         </Popover>
       )}
-      <button onClick={props.onClear} disabled={props.disabled} className="font-pixel mt-1 self-end px-2 text-[8.5px] text-white/40 hover:text-white">
+      <button onClick={props.onClear} disabled={props.disabled} className="font-pixel mt-1 self-end px-2 text-[16px] text-white/40 hover:text-white">
         {px(t("BORRAR FILTROS"))}
       </button>
     </div>
@@ -439,7 +441,7 @@ function Card(props: { media: Media | null; rarity: Rarity; open: boolean; selec
           <i className="corner bl" />
           <i className="corner br" />
           <span className="rcard-ring">
-            <span className="font-pixel text-[38px] text-[#d8d2f0] drop-shadow-[3px_3px_0_#000]">?</span>
+            <span className="font-pixel text-[48px] text-[#d8d2f0] drop-shadow-[3px_3px_0_#000]">?</span>
           </span>
         </div>
         <div className={`rcard-front rarity-${rarity}`}>
