@@ -4,6 +4,7 @@
 import {
   Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
 import type { DiscordStatus } from "../discord";
 import type { Progress, Theme } from "../store";
 import { t } from "../i18n";
@@ -175,6 +176,7 @@ export function Sidebar(props: {
   /** the library section */
   extra?: ReactNode;
 }) {
+  const pos = usePositions();
   const item = (n: (typeof NAV)[number]) => {
     const on = props.view === n.kind;
     return (
@@ -206,13 +208,25 @@ export function Sidebar(props: {
         {props.progress.length === 0 && (
           <p className="px-3 text-sm text-muted">{t("Lo que empieces a ver aparecerá aquí.")}</p>
         )}
-        {props.progress.map((p) => (
+        {props.progress.map((p) => {
+          const at = pos.of(p.id, p.episode);
+          const f = fraction(at);
+          const partial = at != null && f > 0 && f < WATCHED_AT;
+          return (
           <div key={p.id} className="group flex items-center gap-3 rounded-2xl p-2 hover:bg-panel-2">
             <button onClick={() => props.onOpen(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
               <img src={p.cover} alt="" className="size-14 shrink-0 rounded-xl object-cover" />
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px]">{p.title}</span>
-                <span className="text-sm text-muted">EP {p.episode}</span>
+                <span className="text-sm text-muted">
+                  EP {p.episode}
+                  {partial && ` · ${fmtTime(at.pos)}`}
+                </span>
+                {partial && (
+                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-panel-2 group-hover:bg-line">
+                    <span className="block h-full rounded-full bg-accent" style={{ width: `${f * 100}%` }} />
+                  </span>
+                )}
               </span>
             </button>
             <button
@@ -223,7 +237,8 @@ export function Sidebar(props: {
               <Play size={15} fill="currentColor" />
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
     </aside>
   );

@@ -58,3 +58,10 @@ export type Look = {
   effects: boolean;
 };
 export const DEFAULT_LOOK: Look = { cursor: "system", cursorSize: "m", effects: true };
+
+/** Settings → Playback. */
+export type Playback = {
+  /** the next episode starts on its own, with the release used last time */
+  autoNext: boolean;
+};
+export const DEFAULT_PLAYBACK: Playback = { autoNext: true };

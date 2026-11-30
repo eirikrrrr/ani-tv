@@ -19,7 +19,8 @@ import { useSeeding } from "./seeding";
 import { SettingsView } from "./components/Settings";
 import * as discord from "./discord";
 import { DEFAULT_CATALOGS, DEFAULT_PREFS, type Catalog, type Prefs, type Ranked, type Source } from "./sources";
-import { DEFAULT_LOOK, toSaved, useStored, type DiscordSettings, type Look, type Progress, type Saved, type Theme } from "./store";
+import { DEFAULT_LOOK, DEFAULT_PLAYBACK, toSaved, useStored, type DiscordSettings, type Look, type Playback, type Progress, type Saved, type Theme } from "./store";
+import * as resume from "./resume";
 import { t } from "./i18n";
 
 const CATEGORIES: { id: string; label: string; badge: string; q: ListQuery }[] = [
@@ -42,6 +43,8 @@ export default function App() {
   const [prefs, setPrefs] = useStored<Prefs>("prefs", DEFAULT_PREFS);
   const [catalogs, setCatalogs] = useStored<Catalog[]>("catalogs", DEFAULT_CATALOGS);
   const [look, setLook] = useStored<Look>("look", DEFAULT_LOOK);
+  const [storedPlayback, setPlayback] = useStored<Playback>("playback", DEFAULT_PLAYBACK);
+  const playback = { ...DEFAULT_PLAYBACK, ...storedPlayback };
   const [customCursors, setCustomCursors] = useStored<CustomCursor[]>("cursors", []);
   const cursorImages = useCursorImages(customCursors);
   const cursorImage = look.cursor.startsWith("custom:") ? cursorImages[look.cursor.slice(7)] ?? null : null;
@@ -181,9 +184,19 @@ export default function App() {
   };
 
   // every "watch" goes through the release picker for that episode
-  const choose = (m: Media | Saved, episode?: number, start?: number | null) => {
+  // (`auto`: it picks the release on its own, for the next episode)
+  const choose = (m: Media | Saved, episode?: number, start?: number | null, auto = false) => {
     const s: Saved = "description" in m ? toSaved(m) : m;
-    setPick({ media: s, episode: episode ?? progressOf(m.id)?.episode ?? 1, start: start ?? null });
+    setPick({ media: s, episode: episode ?? progressOf(m.id)?.episode ?? 1, start: start ?? null, auto });
+  };
+  /** passed ~90%: the series continues at the next episode */
+  const markWatched = (m: Saved, episode: number) => {
+    const next = !m.episodes || episode < m.episodes ? episode + 1 : episode;
+    setProgress((ps) => {
+      const cur = ps.find((p) => p.id === m.id);
+      if (cur && cur.episode > next) return ps;
+      return [{ ...m, ...cur, episode: next, updatedAt: Date.now() }, ...ps.filter((p) => p.id !== m.id)].slice(0, 30);
+    });
   };
   const notify = useCallback((text: string) => setToast(text), []);
   useEffect(() => {
@@ -192,10 +205,11 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
   // a release chosen → play it (torrent + mpv); no release → just mark it
-  const onPicked = (r: Ranked | null) => {
+  const onPicked = (r: Ranked | null, start: number | null) => {
     if (!pick) return;
     if (r) {
-      setSession({ target: pick, release: r, key: Date.now() });
+      resume.rememberRelease(pick.media.id, r);
+      setSession({ target: { ...pick, start, auto: false }, release: r, key: Date.now() });
     } else {
       watch(pick.media, pick.episode);
       notify(t("Episodio marcado como «viendo»"));
@@ -358,6 +372,8 @@ export default function App() {
           onPrefs={setPrefs}
           look={look}
           onLook={setLook}
+          playback={playback}
+          onPlayback={setPlayback}
           customCursors={customCursors}
           onCustomCursors={setCustomCursors}
           cursorImages={cursorImages}
@@ -469,15 +485,16 @@ export default function App() {
           downloads={downloads}
           prefs={prefs}
           onPlaying={() => watch(session.target.media, session.target.episode)}
+          onWatched={() => markWatched(session.target.media, session.target.episode)}
           onNext={
             // the queue first (a playlist, "play next"), else the series' next episode
             library.queue.length > 0
               ? () => {
                   const q = library.shift();
-                  if (q) choose(q.media, q.episode);
+                  if (q) choose(q.media, q.episode, null, playback.autoNext);
                 }
               : !session.target.media.episodes || session.target.episode < session.target.media.episodes
-                ? () => choose(session.target.media, session.target.episode + 1)
+                ? () => choose(session.target.media, session.target.episode + 1, null, playback.autoNext)
                 : null
           }
           onRepick={() => choose(session.target.media, session.target.episode)}

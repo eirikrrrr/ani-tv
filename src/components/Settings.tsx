@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { DEFAULT_CLIENT_ID, inTauri, type DiscordStatus } from "../discord";
 import type { Prefs, Source } from "../sources";
-import type { DiscordSettings, Look, Theme } from "../store";
+import type { DiscordSettings, Look, Playback, Theme } from "../store";
 import { CURSORS, CursorPreview, MAX_CUSTOM_BYTES, type CustomCursor } from "./Cursor";
 import { deleteImage, putImage } from "../cursorStore";
 import { newId } from "../sources";
@@ -42,6 +42,8 @@ export function SettingsView(props: {
   onPrefs: (p: Prefs) => void;
   look: Look;
   onLook: (l: Look) => void;
+  playback: Playback;
+  onPlayback: (p: Playback) => void;
   customCursors: CustomCursor[];
   onCustomCursors: (c: CustomCursor[]) => void;
   /** id → image URL of each custom cursor */
@@ -122,6 +124,18 @@ export function SettingsView(props: {
             className="size-5 accent-[var(--atv-accent)]"
           />
           {t("Efectos visuales (pétalos de sakura, zoom en la portada)")}
+        </label>
+      </Card>
+
+      <Card title={t("Reproducción")} text={t("Cada episodio sigue donde lo dejaste: la posición se guarda solo en este equipo.")}>
+        <label className="flex items-center gap-3 text-[15px]">
+          <input
+            type="checkbox"
+            checked={props.playback.autoNext}
+            onChange={(e) => props.onPlayback({ ...props.playback, autoNext: e.target.checked })}
+            className="size-5 accent-[var(--atv-accent)]"
+          />
+          {t("Siguiente episodio automático, con el mismo grupo o release que elegiste en esa serie")}
         </label>
       </Card>
 

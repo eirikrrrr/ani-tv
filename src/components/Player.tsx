@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { inTauri } from "../discord";
 import * as player from "../player";
 import * as stats from "../stats";
+import * as resume from "../resume";
 import type { DownloadSettings, EngineStatus, Opened, PlayerAction } from "../player";
 import { formatSize, type Prefs, type Ranked } from "../sources";
 import type { PickTarget } from "./Picker";
@@ -31,6 +32,8 @@ export function PlayerSession(props: {
   prefs: Prefs;
   /** playback actually started (mark watching, Discord) */
   onPlaying: () => void;
+  /** passed ~90% of the episode (once per session) */
+  onWatched: () => void;
   onNext: (() => void) | null;
   /** back to the release list for this episode */
   onRepick: () => void;
@@ -63,8 +66,11 @@ export function PlayerSession(props: {
   const launch = async (url: string) => {
     setPhase("starting");
     try {
-      // the first launch honours the note's moment; reopening resumes in mpv
-      const start = launched.current ? null : (props.target.start ?? null);
+      // the first launch honours the note's moment or the "continue from"
+      // choice (0 = from the beginning); reopening goes back where it was
+      const want = launched.current ? null : props.target.start;
+      const at = want ?? resume.resumeAt(media.id, episode);
+      const start = at && at > 0 ? at : null;
       const r = await player.launch(url, title, audio, subs, {
         mediaId: media.id,
         series: media.title,
@@ -175,20 +181,44 @@ export function PlayerSession(props: {
   };
 
   // time watched: playback position moving forward in small steps (a seek
-  // is a jump, a pause is no change)
+  // is a jump, a pause is no change). The position is also saved every few
+  // seconds and when the player goes away, to continue from there later.
+  const watched = useRef(false);
+  const onWatched = useRef(props.onWatched);
+  onWatched.current = props.onWatched;
   useEffect(() => {
     if (phase !== "playing") return;
     let lastPos: number | null = null;
+    let dur = 0;
+    let savedAt = 0;
+    const save = () => {
+      if (lastPos != null && dur > 0) resume.savePosition(media.id, episode, lastPos, dur);
+    };
     const un = player.onMpv((e) => {
-      if (e.event !== "property-change" || e.name !== "time-pos" || typeof e.data !== "number") return;
+      if (e.event !== "property-change") return;
+      if (e.name === "duration" && typeof e.data === "number") dur = e.data;
+      if (e.name === "eof-reached" && e.data === true && dur > 0) {
+        lastPos = dur;
+        save();
+      }
+      if (e.name !== "time-pos" || typeof e.data !== "number") return;
       if (lastPos != null) {
         const d = e.data - lastPos;
         if (d > 0 && d < 3) stats.recordWatch(statCtx, d);
       }
       lastPos = e.data;
+      if (Math.abs(e.data - savedAt) >= 5) {
+        savedAt = e.data;
+        save();
+      }
+      if (!watched.current && dur > 0 && e.data / dur >= resume.WATCHED_AT) {
+        watched.current = true;
+        onWatched.current();
+      }
     });
     return () => {
       un.then((f) => f());
+      save();
       stats.flush();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

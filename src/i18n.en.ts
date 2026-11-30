@@ -404,4 +404,11 @@ export const EN: Record<string, string> = {
   "{n} episodios añadidos a la cola": "{n} episodes added to queue",
   "Añadir los episodios a una lista o a la cola": "Add the episodes to a playlist or the queue",
   "Clic derecho: añadir a lista o cola": "Right-click: add to playlist or queue",
+  // alpha.11 · resume + auto next
+  "Eligiendo el siguiente episodio automáticamente…": "Picking the next episode automatically…",
+  "Continuar desde {time}": "Continue from {time}",
+  "Desde el principio": "From the beginning",
+  "Reproducción": "Playback",
+  "Cada episodio sigue donde lo dejaste: la posición se guarda solo en este equipo.": "Every episode continues where you left it: the position is saved only on this computer.",
+  "Siguiente episodio automático, con el mismo grupo o release que elegiste en esa serie": "Next episode automatically, with the same group or release you chose for that series",
 };

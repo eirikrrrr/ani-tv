@@ -1,8 +1,9 @@
 // Release picker: what the sources offer for one episode, best first by the
 // user's language/resolution preferences.
 
-import { AlertTriangle, Captions, Copy, Play, Rss, Sprout, Volume2, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, Captions, Copy, History, Play, Rss, RotateCcw, Sprout, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import * as resume from "../resume";
 import { inTauri } from "../discord";
 import {
   formatSize, langShort, search, type Prefs, type Ranked, type SearchResult, type Source,
@@ -10,8 +11,12 @@ import {
 import type { Saved } from "../store";
 import { t, tErr, tn } from "../i18n";
 
-/** What to play; `start` = second to start at (from a note). */
-export type PickTarget = { media: Saved; episode: number; start?: number | null };
+/**
+ * What to play. `start` = second to start at (a note's moment; 0 = from the
+ * beginning; missing = where it was left). `auto` = pick the release on its
+ * own (the next episode): the same group as last time, else the best one.
+ */
+export type PickTarget = { media: Saved; episode: number; start?: number | null; auto?: boolean };
 
 function Badge(props: { children: ReactNode; strong?: boolean; title?: string }) {
   return (
@@ -83,7 +88,8 @@ export function Picker(props: {
   sources: Source[];
   prefs: Prefs;
   onClose: () => void;
-  onPlay: (r: Ranked | null) => void;
+  /** `start`: what to pass on as PickTarget.start */
+  onPlay: (r: Ranked | null, start: number | null) => void;
   onSettings: () => void;
   notify: (text: string) => void;
 }) {
@@ -91,6 +97,21 @@ export function Picker(props: {
   const enabled = props.sources.filter((s) => s.enabled);
   const [res, setRes] = useState<SearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // where this episode was left (not when a note asks for its own moment)
+  const resumable = props.target.start == null ? resume.resumeAt(media.id, episode) : null;
+  const [fromStart, setFromStart] = useState(false);
+  const startFor = () => (resumable != null ? (fromStart ? 0 : null) : (props.target.start ?? null));
+  const play = (r: Ranked | null) => props.onPlay(r, startFor());
+
+  // the next episode: choose on our own as soon as the results arrive
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (!props.target.auto || !res || autoDone.current) return;
+    autoDone.current = true;
+    const best = resume.bestFor(res.results, resume.releasePickOf(media.id));
+    if (best) play(best);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [res]);
 
   useEffect(() => {
     if (enabled.length === 0 || !inTauri) return;
@@ -172,7 +193,7 @@ export function Picker(props: {
               key={(r.infoHash ?? r.title) + i}
               r={r}
               sourceName={nameOf(r.source)}
-              onPlay={() => props.onPlay(r)}
+              onPlay={() => play(r)}
               onCopy={() => copy(r)}
             />
           ))
@@ -197,10 +218,33 @@ export function Picker(props: {
             <X size={19} />
           </button>
         </header>
+        {props.target.auto && !error && !(res && res.results.length === 0) && (
+          <p className="border-b border-line bg-accent-soft px-5 py-2.5 text-[13.5px] text-accent">
+            {t("Eligiendo el siguiente episodio automáticamente…")}
+          </p>
+        )}
+        {resumable != null && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
+            <div className="flex gap-1 rounded-full bg-panel-2/70 p-1">
+              <button
+                onClick={() => setFromStart(false)}
+                className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-[14px] ${!fromStart ? "bg-accent text-white" : "hover:bg-panel-2"}`}
+              >
+                <History size={15} /> {t("Continuar desde {time}", { time: resume.fmtTime(resumable) })}
+              </button>
+              <button
+                onClick={() => setFromStart(true)}
+                className={`flex h-9 items-center gap-1.5 rounded-full px-4 text-[14px] ${fromStart ? "bg-accent text-white" : "hover:bg-panel-2"}`}
+              >
+                <RotateCcw size={14} /> {t("Desde el principio")}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
         <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
           <span>{t("«Ver» descarga el episodio por partes y lo abre en el reproductor en cuanto hay suficiente.")}</span>
-          <button onClick={() => props.onPlay(null)} className="shrink-0 hover:text-accent">
+          <button onClick={() => play(null)} className="shrink-0 hover:text-accent">
             {t("Marcar sin fuente")}
           </button>
         </footer>

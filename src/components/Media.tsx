@@ -5,6 +5,7 @@ import {
   ArrowLeft, Check, ChevronDown, ChevronUp, Flame, Heart, Info, Pause, Play, SkipBack, SkipForward, Star, ListPlus,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { fraction, usePositions, WATCHED_AT } from "../resume";
 import { availableEpisodes, byId, formatLabel, genreLabel, type Media } from "../anilist";
 import type { DiscordStatus } from "../discord";
 import type { Saved } from "../store";
@@ -274,6 +275,7 @@ export function Details(props: {
 }) {
   const [m, setM] = useState<Media | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const pos = usePositions();
   useEffect(() => {
     setM(null);
     setError(null);
@@ -284,6 +286,10 @@ export function Details(props: {
   if (!m) return <div className="h-[320px] animate-pulse rounded-[28px] bg-panel" />;
 
   const eps = availableEpisodes(m);
+  const left = (ep: number) => {
+    const f = fraction(pos.of(m.id, ep));
+    return f > 0 && f < WATCHED_AT ? f : 0;
+  };
   const next = Math.min(Math.max(props.watchedUpTo, 1), Math.max(eps, 1));
   return (
     <div className="fade-in">
@@ -360,6 +366,7 @@ export function Details(props: {
           {Array.from({ length: eps }, (_, k) => k + 1).map((ep, i) => {
             const playing = props.current === ep;
             const seen = ep < props.watchedUpTo;
+            const part = left(ep);
             return (
               <button
                 key={ep}
@@ -371,12 +378,17 @@ export function Details(props: {
                 }}
                 title={props.onMenu ? t("Clic derecho: añadir a lista o cola") : undefined}
                 style={{ "--i": i } as CSSProperties}
-                className={`stagger flex h-14 items-center justify-between rounded-2xl px-4 text-[15px] transition-colors ${
+                className={`stagger relative flex h-14 items-center justify-between overflow-hidden rounded-2xl px-4 text-[15px] transition-colors ${
                   playing ? "bg-accent text-white" : "bg-panel hover:bg-panel-2"
                 }`}
               >
                 <span className={seen && !playing ? "text-muted" : ""}>EP {ep}</span>
                 {playing ? <Play size={14} fill="currentColor" /> : seen ? <Check size={15} className="text-muted" /> : null}
+                {part > 0 && !playing && (
+                  <span className="absolute inset-x-0 bottom-0 h-1 bg-line">
+                    <span className="block h-full bg-accent" style={{ width: `${part * 100}%` }} />
+                  </span>
+                )}
               </button>
             );
           })}
