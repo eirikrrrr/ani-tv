@@ -1,7 +1,10 @@
 // App chrome: top bar (search, categories, theme, Discord), sidebar with
 // "continue watching", and the floating dock used on narrow windows.
 
+import "@fontsource/press-start-2p/400.css";
+import { Fx } from "./Fx";
 import {
+  Dices,
   Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
@@ -9,7 +12,7 @@ import type { DiscordStatus } from "../discord";
 import type { Progress, Theme } from "../store";
 import { t } from "../i18n";
 
-export type ViewKind = "home" | "explore" | "favorites" | "notes" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist" | "room";
+export type ViewKind = "home" | "explore" | "favorites" | "notes" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist" | "room" | "random";
 
 export function Logo() {
   return (
@@ -199,7 +202,8 @@ export function Sidebar(props: {
       <div className="px-3 pt-2 pb-6">
         <Logo />
       </div>
-      <nav className="flex flex-col gap-1">{NAV.map(item)}</nav>
+      <RetroRandom on={props.view === "random"} onClick={() => props.onView("random")} />
+      <nav className="mt-2 flex flex-col gap-1">{NAV.map(item)}</nav>
       <div className="mx-4 my-4 h-px bg-gradient-to-r from-transparent via-line to-transparent" />
       <nav className="flex flex-col gap-1">{NAV2.map(item)}</nav>
 
@@ -245,10 +249,39 @@ export function Sidebar(props: {
   );
 }
 
+/** A pixel die (5 pips), drawn with squares so it stays crisp. */
+function PixelDice() {
+  const pips = [[3, 3], [9, 3], [6, 6], [3, 9], [9, 9]];
+  return (
+    <svg viewBox="0 0 14 14" width="26" height="26" className="retro-dice pixelated shrink-0" shapeRendering="crispEdges" aria-hidden>
+      <rect x="1" y="1" width="12" height="12" fill="#2b1d2e" />
+      <rect x="2" y="2" width="10" height="10" fill="#fff6e8" />
+      <rect x="2" y="10" width="10" height="2" fill="#ffd9c2" />
+      {pips.map(([x, y]) => (
+        <rect key={`${x}-${y}`} x={x - 1} y={y - 1} width="2" height="2" fill="#e5162a" />
+      ))}
+    </svg>
+  );
+}
+
+/** The sidebar's way into the arcade: retro on purpose, unlike the rest. */
+function RetroRandom(props: { on: boolean; onClick: () => void }) {
+  return (
+    <button onClick={props.onClick} className={`retro-nav ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
+      <span>
+        <PixelDice />
+        <b className="font-pixel retro-label text-[11px] tracking-wider">{t("ALEATORIO")}</b>
+        <Fx name="treasure-glint" scale={1} className="absolute -top-3 -right-3" />
+        <Fx name="treasure-glint" scale={1} className="absolute -bottom-4 right-10" delay={600} />
+      </span>
+    </button>
+  );
+}
+
 export function Dock(props: { view: ViewKind; onView: (v: ViewKind) => void }) {
   return (
     <nav className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 gap-1.5 rounded-full bg-[#1b1b20] p-2 shadow-soft md:hidden">
-      {[...NAV, ...NAV2].map((n) => (
+      {[{ kind: "random" as ViewKind, label: t("Aleatorio"), icon: <Dices size={19} /> }, ...NAV, ...NAV2].map((n) => (
         <button
           key={n.kind}
           onClick={() => props.onView(n.kind)}

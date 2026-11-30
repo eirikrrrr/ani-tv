@@ -20,6 +20,8 @@ export type Media = {
   format: string | null;
   status: string | null;
   siteUrl: string;
+  /** AniList users with it in a list (missing in old caches) */
+  popularity?: number | null;
 };
 
 export type ListQuery = {
@@ -37,7 +39,7 @@ export type ListQuery = {
 const FIELDS = `id siteUrl title { romaji english userPreferred }
   coverImage { extraLarge large color } bannerImage description(asHtml: false)
   seasonYear episodes averageScore genres format status
-  nextAiringEpisode { episode }`;
+  nextAiringEpisode { episode } popularity`;
 
 const LIST = `query ($perPage: Int, $sort: [MediaSort], $season: MediaSeason, $seasonYear: Int,
   $genre: String, $format: MediaFormat, $search: String, $statusNot: MediaStatus) {
@@ -63,6 +65,7 @@ type Raw = {
   format: string | null;
   status: string | null;
   nextAiringEpisode: { episode: number } | null;
+  popularity?: number | null;
 };
 
 function cleanDescription(s: string | null): string {
@@ -89,6 +92,7 @@ function toMedia(r: Raw): Media {
     format: r.format,
     status: r.status,
     siteUrl: r.siteUrl,
+    popularity: r.popularity ?? null,
   };
 }
 
@@ -222,3 +226,64 @@ export const GENRES = [
   "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi",
   "Slice of Life", "Mystery", "Psychological", "Sports", "Supernatural", "Horror", "Mecha",
 ];
+
+// ---- random pick (the "Aleatorio" section) ----------------------------------
+
+export type RandomFilters = {
+  genres: string[];
+  /** TV, MOVIE, OVA… (empty = any) */
+  formats: string[];
+  /** first year of the decade, e.g. 1990 */
+  decade: number | null;
+  /** minimum average score (0–100) */
+  minScore: number | null;
+  /** "short" = up to 13 episodes, "long" = 25 or more */
+  length: "short" | "long" | null;
+  airing: boolean;
+  /** AniList ids to leave out (already watched / favourites) */
+  exclude: number[];
+};
+
+const RANDOM = `query ($page: Int, $genres: [String], $formats: [MediaFormat], $from: FuzzyDateInt,
+  $to: FuzzyDateInt, $score: Int, $epsMax: Int, $epsMin: Int, $status: MediaStatus, $exclude: [Int]) {
+  Page(page: $page, perPage: 1) {
+    pageInfo { lastPage }
+    media(type: ANIME, isAdult: false, sort: POPULARITY_DESC, genre_in: $genres, format_in: $formats,
+      startDate_greater: $from, startDate_lesser: $to, averageScore_greater: $score,
+      episodes_lesser: $epsMax, episodes_greater: $epsMin, status: $status, id_not_in: $exclude,
+      format_not: MUSIC, status_not: NOT_YET_RELEASED) { ${FIELDS} }
+  }
+}`;
+
+/** pages (= results) per filter set, so a second roll needs one request */
+const randomTotals = new Map<string, number>();
+
+/** A random series matching the filters; null when nothing matches. */
+export async function randomMedia(f: RandomFilters): Promise<Media | null> {
+  const vars: Record<string, unknown> = {
+    genres: f.genres.length ? f.genres : undefined,
+    formats: f.formats.length ? f.formats : undefined,
+    from: f.decade != null ? f.decade * 10000 : undefined,
+    to: f.decade != null ? (f.decade + 10) * 10000 : undefined,
+    score: f.minScore ?? undefined,
+    epsMax: f.length === "short" ? 14 : undefined,
+    epsMin: f.length === "long" ? 24 : undefined,
+    status: f.airing ? "RELEASING" : undefined,
+    exclude: f.exclude.length ? f.exclude.slice(0, 500) : undefined,
+  };
+  for (const k of Object.keys(vars)) if (vars[k] === undefined) delete vars[k];
+  const key = JSON.stringify(vars);
+  type R = { Page: { pageInfo: { lastPage: number }; media: Raw[] } };
+  let last = randomTotals.get(key);
+  if (last == null) {
+    const first = await post<R>(RANDOM, { ...vars, page: 1 });
+    last = Math.min(first.Page.pageInfo.lastPage, 5000);
+    randomTotals.set(key, last);
+    if (last <= 1) return first.Page.media[0] ? toMedia(first.Page.media[0]) : null;
+  }
+  if (last < 1) return null;
+  const page = 1 + Math.floor(Math.random() * last);
+  const data = await post<R>(RANDOM, { ...vars, page });
+  const m = data.Page.media[0];
+  return m ? toMedia(m) : null;
+}

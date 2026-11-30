@@ -1,6 +1,6 @@
 import { Heart, SearchX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { currentSeason, genreLabel, GENRES, list, type ListQuery, type Media } from "./anilist";
+import { availableEpisodes, currentSeason, genreLabel, GENRES, list, type ListQuery, type Media } from "./anilist";
 import { Dock, Sidebar, TopBar, type ViewKind } from "./components/Chrome";
 import { Details, Empty, Hero, NowWatching, PosterGrid, Reveal, SectionTitle, WideRow, type Now } from "./components/Media";
 import { AddonsView } from "./components/Addons";
@@ -25,6 +25,8 @@ import { offlineRanked, toOfflineRelease, useOffline } from "./offline";
 import { search as searchSources } from "./sources";
 import { useRoom, type HostSync, type RoomPlay } from "./rooms";
 import { RoomView } from "./components/RoomView";
+import { RandomView } from "./components/RandomView";
+import type { Rarity } from "./random";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 
@@ -37,6 +39,13 @@ const CATEGORIES: { id: string; label: string; badge: string; q: ListQuery }[] =
 ];
 
 type View = { kind: ViewKind; id?: number; pid?: string };
+
+// screenshots and demos: ?view=random&demo=5&n=5 (rarity 3–5 or "any", n cards)
+const params = new URLSearchParams(window.location.search);
+const START_VIEW = (params.get("view") as ViewKind | null) ?? "home";
+const DEMO = params.get("demo")
+  ? { count: Number(params.get("n")) || 1, rarity: (["3", "4", "5"].includes(params.get("demo")!) ? Number(params.get("demo")) : null) as Rarity | null }
+  : null;
 
 export default function App() {
   const [theme, setTheme] = useStored<Theme>("theme", "dark");
@@ -75,7 +84,7 @@ export default function App() {
   const [session, setSession] = useState<{ target: PickTarget; release: Ranked; key: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const [view, setView] = useState<View>({ kind: "home" });
+  const [view, setView] = useState<View>({ kind: START_VIEW });
   const [back, setBack] = useState<View>({ kind: "home" });
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState<string | null>(null);
@@ -484,6 +493,20 @@ export default function App() {
       );
       break;
     }
+    case "random":
+      content = (
+        <RandomView
+          seenIds={[...progress, ...favorites].map((x) => x.id)}
+          onWatch={(m) => choose(m)}
+          onOpen={openDetail}
+          onMenu={(m, at) => {
+            const n = Math.max(1, availableEpisodes(m));
+            setMenu({ target: Array.from({ length: n }, (_, k) => ({ media: toSaved(m), episode: k + 1 })), at });
+          }}
+          demo={DEMO}
+        />
+      );
+      break;
     case "room":
       content = (
         <RoomView

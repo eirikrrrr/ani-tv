@@ -1,0 +1,5 @@
+The sprite sheets in this folder come from PVFX Foundry by Pixel VFX Studio
+(https://nerijs.itch.io/pvfx-foundry), dedicated to the public domain under
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+"VFX from PVFX Foundry by Pixel VFX Studio" - credit given with thanks.
+Files: the "lit" tier, grid sheets, of the effects listed in src/fx.json.
