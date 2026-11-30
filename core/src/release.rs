@@ -187,9 +187,29 @@ fn is_tag(s: &str) -> bool {
         || t.chars().all(|c| c.is_ascii_digit())
 }
 
+/// Removes a leading "[Category > Subcategory]" and says whether it marked
+/// the release as RAW.
+fn strip_category(name: &mut String) -> bool {
+    let t = name.trim_start();
+    if !t.starts_with('[') {
+        return false;
+    }
+    let Some(end) = t.find(']') else { return false };
+    let inner = &t[1..end];
+    if !inner.contains(" > ") {
+        return false;
+    }
+    let raw = inner.rsplit(" > ").next().is_some_and(|c| c.trim().eq_ignore_ascii_case("raw"));
+    *name = t[end + 1..].trim_start().to_string();
+    raw
+}
+
 pub fn parse(name: &str) -> ParsedName {
     let mut p = ParsedName::default();
-    let name = EXT.replace(name.trim(), "").into_owned();
+    let mut name = EXT.replace(name.trim(), "").into_owned();
+    // some trackers put their category first: "[Anime > RAW] [Group] Title…"
+    // (AniRena); it says nothing about the release, the group comes after it
+    let category_raw = strip_category(&mut name);
 
     // [Group] at the very start
     if let Some(c) = BRACKETS.captures(&name) {
@@ -303,7 +323,8 @@ pub fn parse(name: &str) -> ParsedName {
     let (audio, subs, raw) = detect_languages(&all);
     p.audio = audio;
     p.subs = subs;
-    p.raw = raw;
+    // a "RAW" category counts when nothing says there are subtitles
+    p.raw = raw || (category_raw && p.subs.is_empty());
     p
 }
 
@@ -444,5 +465,27 @@ mod tests {
         // "Espada" must not read as "esp"
         let p = parse("[Group] La Espada Rota - 01 [1080p]");
         assert!(p.subs.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod category_prefix {
+    use super::parse;
+
+    #[test]
+    fn tracker_categories_are_not_groups() {
+        let p = parse("[Anime > English-translated] [SubsPlease] Sousou no Frieren S2 - 05 (1080p) [ABCD1234].mkv");
+        assert_eq!(p.group.as_deref(), Some("SubsPlease"));
+        assert_eq!(p.title, "Sousou no Frieren S2");
+        assert_eq!(p.episode, Some(5));
+        let p = parse("[Anime > RAW] Sousou no Frieren S2 4k 2160p x265 10bit");
+        assert_eq!(p.group, None);
+        assert!(p.raw);
+        assert_eq!(p.resolution, Some(2160));
+        let p = parse("[Anime > Subtitle(s) and/or Audio(s)] Sousou no Frieren - S02 [BD.1080p.AV1] | Frieren (Multi-Audio, Multi-Subs)");
+        assert_eq!(p.group, None);
+        assert!(p.title.starts_with("Sousou no Frieren"));
+        // an ordinary group in brackets is untouched
+        assert_eq!(parse("[Erai-raws] Show - 03 [1080p].mkv").group.as_deref(), Some("Erai-raws"));
     }
 }
