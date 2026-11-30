@@ -984,39 +984,17 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 .pull-thumb { border: 3px solid; border-radius: 6px; overflow: hidden; transition: transform 80ms steps(2); }
 .pull-thumb:hover { transform: translateY(-3px); }
 
-/* the sidebar's retro button: the app's red, black and white, with a
-   marquee border that marches round like an arcade sign */
+/* the sidebar's arcade button: a nav row with a thin red frame */
 .retro-nav {
-  position: relative;
-  border-radius: 4px;
-  padding: 2px;
-  background: repeating-linear-gradient(90deg, #e5162a 0 12px, #ffffff 12px 18px, #e5162a 18px 30px, #0c0c10 30px 36px);
-  background-size: 36px 100%;
-  animation: marquee 1.2s steps(6) infinite;
-  box-shadow: 2px 2px 0 #000;
-  transition: transform 80ms steps(2), box-shadow 80ms steps(2);
+  display: flex; align-items: center;
+  height: 38px; padding: 0 16px;
+  border: 1px solid rgb(229 22 42 / 0.55);
+  border-radius: 12px;
+  color: var(--atv-text, inherit);
+  transition: background-color 120ms, border-color 120ms;
 }
-@keyframes marquee { to { background-position: 36px 0; } }
-.retro-nav > span {
-  display: flex; align-items: center; gap: 12px;
-  height: 40px; padding: 0 14px;
-  border-radius: 2px;
-  background: #0c0c10;
-  color: #fff;
-}
-.retro-nav:hover { animation-duration: 0.5s; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #000; }
-.retro-nav:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
-.retro-nav-on > span { background: #2a0a10; }
-.retro-dice { animation: dice-roll 2.4s steps(4) infinite; }
-@keyframes dice-roll {
-  0%, 70% { transform: rotate(0deg); }
-  80% { transform: rotate(90deg) translateY(-3px); }
-  90% { transform: rotate(180deg); }
-  100% { transform: rotate(270deg); }
-}
-.retro-label { color: #fff; text-shadow: 2px 2px 0 #e5162a; animation: label-pulse 1.6s steps(2) infinite; }
-@keyframes label-pulse { 50% { text-shadow: 2px 2px 0 #e5162a, 0 0 10px rgb(229 22 42 / 0.9); } }
-[data-theme="light"] .retro-nav { box-shadow: 2px 2px 0 #1a1a1f; }
+.retro-nav:hover { background: var(--atv-accent-soft); border-color: var(--atv-accent); }
+.retro-nav-on { background: var(--atv-accent-soft); border-color: var(--atv-accent); color: var(--atv-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .arcade-title, .retro-nav, .retro-label, .retro-dice, .blink, .crt-shake, .kitsu canvas, .rarity-5, .rcard { animation: none !important; }

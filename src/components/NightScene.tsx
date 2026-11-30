@@ -97,13 +97,6 @@ function draw(c: HTMLCanvasElement, w: number, h: number) {
 
 export function NightScene(props: { height: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [now, setNow] = useState(() => new Date());
-  const day = now.getHours() >= 7 && now.getHours() < 19;
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const c = ref.current;
@@ -115,25 +108,34 @@ export function NightScene(props: { height: number }) {
     return () => ro.disconnect();
   }, [props.height]);
 
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0" style={{ height: props.height }}>
       <canvas ref={ref} className="pixelated block h-full w-full" />
-      {/* the time, in the free sky on the left; a sun by day, a moon by night */}
-      <div className="absolute top-[22%] left-[4%] flex items-center gap-3">
-        <span className="text-[30px] leading-none drop-shadow-[2px_2px_0_#000]" aria-hidden>
-          {day ? "☀" : "☾"}
-        </span>
-        <div>
-          <p className="font-pixel text-[16px] tracking-[0.2em] text-white/55">{t("HORA ACTUAL")}</p>
-          <p className="font-pixel clock-digits mt-1.5 text-[32px] leading-none text-[#e4dcff]">
-            {hh}
-            <span className="blink">:</span>
-            {mm}
-          </p>
-        </div>
-      </div>
+    </div>
+  );
+}
+
+/** The local time, arcade style: a sun by day, a moon by night. */
+export function Clock(props: { className?: string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  const day = now.getHours() >= 7 && now.getHours() < 19;
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return (
+    <div className={`flex flex-col items-center gap-2 text-center ${props.className ?? ""}`}>
+      <span className="text-[32px] leading-none drop-shadow-[2px_2px_0_#000]" aria-hidden>
+        {day ? "☀" : "☾"}
+      </span>
+      <p className="font-pixel text-[16px] tracking-[0.1em] text-white/55">{t("HORA ACTUAL")}</p>
+      <p className="font-pixel clock-digits text-[32px] leading-none text-[#e4dcff]">
+        {hh}
+        <span className="blink">:</span>
+        {mm}
+      </p>
     </div>
   );
 }

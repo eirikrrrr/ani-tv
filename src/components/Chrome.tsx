@@ -2,7 +2,6 @@
 // "continue watching", and the floating dock used on narrow windows.
 
 import "@fontsource/dotgothic16/400.css";
-import { Fx } from "./Fx";
 import {
   Dices,
   Sparkles,
@@ -253,14 +252,12 @@ export function Sidebar(props: {
   );
 }
 
-/** The sidebar's way into the arcade: retro on purpose, unlike the rest. */
+/** The sidebar's way into the arcade: a nav row with a thin red frame and
+ *  the arcade's pixel font, calm like the rest of the UI. */
 function RetroRandom(props: { on: boolean; onClick: () => void }) {
   return (
     <button onClick={props.onClick} className={`retro-nav ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
-      <span>
-        <b className="font-pixel retro-label text-[16px] tracking-wider">{t("ALEATORIO")}</b>
-        <Fx name="treasure-glint" scale={1} className="absolute -top-3 -right-3" />
-      </span>
+      <b className="font-pixel text-[16px] tracking-wider">{t("ALEATORIO")}</b>
     </button>
   );
 }

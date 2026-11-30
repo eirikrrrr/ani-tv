@@ -8,11 +8,11 @@ import "@fontsource/dotgothic16/400.css";
 import { Check, ChevronDown, Dices, Info, ListPlus, Play, RotateCcw, Star } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatLabel, genreLabel, GENRES, type Media, type RandomFilters } from "../anilist";
+import { formatLabel, genreLabel, GENRES, list, type Media, type RandomFilters } from "../anilist";
 import { DEFAULT_FILTERS, history, rarityOf, RARITY_LABEL, remember, roll, type Pull, type Rarity } from "../random";
 import { useStored } from "../store";
 import { Fx, preloadFx } from "./Fx";
-import { NightScene } from "./NightScene";
+import { Clock, NightScene } from "./NightScene";
 import { Reel } from "./Reel";
 import { t, tErr } from "../i18n";
 
@@ -55,6 +55,14 @@ export function RandomView(props: {
   const [pulls, setPulls] = useState<Pull[]>(history);
   const [flash, setFlash] = useState(0);
   const [titleSpin, setTitleSpin] = useState(0);
+  // real names for the reels while they spin
+  const [names, setNames] = useState<string[]>(() => history().map((p) => short(p.title.toUpperCase(), 34)));
+  useEffect(() => {
+    list({ sort: ["POPULARITY_DESC"], perPage: 50 }).then(
+      (ms) => setNames((cur) => [...new Set([...ms.map((m) => short(m.title.toUpperCase(), 34)), ...cur])]),
+      () => {},
+    );
+  }, []);
   const timers = useRef<number[]>([]);
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -155,15 +163,17 @@ export function RandomView(props: {
         </header>
 
         {/* ---- the cards ---- */}
-        <div className={`relative z-10 flex justify-center gap-4 px-6 pt-4 ${phase === "rolling" ? "cards-rolling" : ""}`}>
-          {phase === "rolling" && <Fx name="magic-circle" scale={4} className="absolute -bottom-10 left-1/2 -translate-x-1/2 opacity-80" />}
+        <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 pt-4">
+          {/* the time, level with the cards */}
+          <Clock className="justify-self-center max-xl:hidden" />
+          <div className={`flex justify-center gap-4 ${phase === "rolling" ? "cards-rolling" : ""}`}>
           {slots.map((m, i) => (
-            <div key={i} className="flex w-[170px] flex-col items-center gap-3" style={{ "--i": i } as CSSProperties}>
-              <p className="font-pixel flex h-[44px] items-end justify-center text-center text-[16px] leading-[20px] text-[#e9e4ff]">
+            <div key={i} className="flex w-[160px] flex-col items-center gap-7" style={{ "--i": i } as CSSProperties}>
+              <p className="font-pixel relative z-30 flex h-[44px] items-end justify-center overflow-hidden text-center text-[16px] leading-[20px] text-[#e9e4ff]">
                 {m && flipped > i ? (
-                  <Reel text={short(m.title.toUpperCase(), 34)} delay={150} stagger={28} className="line-clamp-2" />
+                  <Reel text={short(m.title.toUpperCase(), 34)} delay={150} stagger={28} className="line-clamp-2" pool={names} />
                 ) : phase === "rolling" || (phase === "reveal" && flipped <= i) ? (
-                  <Reel text="" spinning length={9} />
+                  <Reel text="" spinning length={9} pool={names} />
                 ) : (
                   <span className="text-white/35">? ? ?</span>
                 )}
@@ -171,6 +181,8 @@ export function RandomView(props: {
               <Card media={m} rarity={m ? rarity(m) : 3} open={!!m && flipped > i} selected={phase === "result" && cards.length > 1 && picked === i} onClick={() => m && setPicked(i)} rolling={phase === "rolling"} index={i} />
             </div>
           ))}
+          </div>
+          <span aria-hidden />
         </div>
 
         {/* messages */}
@@ -180,7 +192,8 @@ export function RandomView(props: {
         {phase === "error" && <p className="relative z-10 mx-auto mt-4 w-[80%] text-center text-[14px] text-amber-300">{error}</p>}
 
         {/* ---- the big button ---- */}
-        <div className="relative z-20 mt-8 flex justify-center">
+        <div className="relative z-20 mt-10 flex justify-center">
+          {phase === "rolling" && <Fx name="magic-circle" scale={5} loop className="absolute top-[45%] left-1/2 -z-10 -translate-x-1/2 opacity-90" />}
           <button onClick={start} disabled={busy} className="gen-btn font-pixel">
             <span>
               <i className="gen-arrows">{">>"}</i>
@@ -410,15 +423,15 @@ function Card(props: { media: Media | null; rarity: Rarity; open: boolean; selec
   return (
     <button
       onClick={props.onClick}
-      className={`rcard relative h-[250px] w-[165px] shrink-0 ${props.selected ? "rcard-selected" : ""} ${props.rolling ? "rcard-rolling" : ""}`}
+      className={`rcard relative h-[240px] w-[160px] shrink-0 ${props.selected ? "rcard-selected" : ""} ${props.rolling ? "rcard-rolling" : ""}`}
       style={{ "--i": props.index } as CSSProperties}
     >
-      {props.rolling && <Fx name="power-up-aura" scale={4} className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 opacity-80" delay={props.index * 90} />}
+      {props.rolling && <Fx name="power-up-aura" scale={3} className="absolute top-[calc(100%-90px)] left-1/2 z-10 -translate-x-1/2 opacity-90" delay={props.index * 90} />}
       {props.open && rarity === 5 && (
         <>
           <Fx name="divine-beam" scale={4} className="absolute bottom-1/3 left-1/2 z-20 -translate-x-1/2" />
           <Fx name="holy-nova" scale={3} className="absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2" delay={150} />
-          <Fx name="halo-crown" scale={2} className="absolute -top-[46px] left-1/2 z-10 -translate-x-1/2" />
+          <Fx name="halo-crown" scale={2} className="absolute -top-[30px] left-1/2 z-10 -translate-x-1/2" />
           <Fx name="blessed" scale={2} className="absolute -right-5 -bottom-3 z-10" />
         </>
       )}
