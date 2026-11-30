@@ -185,7 +185,7 @@ export function RandomView(props: {
             <span>
               <i className="gen-arrows">{">>"}</i>
               <Dices size={26} />
-              {px(t("GENERAR ANIMES"))}
+              {px(t("COMENZAR"))}
               <i className="gen-arrows">{"<<"}</i>
             </span>
           </button>

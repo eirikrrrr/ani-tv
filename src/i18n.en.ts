@@ -536,7 +536,7 @@ export const EN: Record<string, string> = {
   "¡Joya oculta!": "Hidden gem!",
   "PULSA Y DESCUBRE TU PRÓXIMO ANIME": "PRESS AND DISCOVER YOUR NEXT ANIME",
   "Nº DE CARTAS:": "NO. OF CARDS:",
-  "GENERAR ANIMES": "GENERATE ANIME",
+  "COMENZAR": "SPIN",
   "HORA ACTUAL": "LOCAL TIME",
   "Género": "Genre",
   "Época": "Era",
