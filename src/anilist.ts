@@ -129,20 +129,58 @@ function toDisk(key: string, data: unknown) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// AniList allows 30 requests a minute (X-RateLimit-Limit). Requests are
+// spaced to stay under that, every request gives up after 15 s, and whoever
+// listens (the Aleatorio view) is told when the app has to wait.
+const LIMIT_PER_MIN = 25;
+const sent: number[] = [];
+const waitListeners = new Set<(seconds: number) => void>();
+/** Called with the seconds left while requests wait for AniList; 0 when done. */
+export function onAniListWait(cb: (seconds: number) => void): () => void {
+  waitListeners.add(cb);
+  return () => waitListeners.delete(cb);
+}
+async function waitWithCountdown(ms: number) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    waitListeners.forEach((f) => f(left));
+    await sleep(Math.min(1000, end - Date.now()));
+  }
+  waitListeners.forEach((f) => f(0));
+}
+async function slot() {
+  for (;;) {
+    const now = Date.now();
+    while (sent.length && now - sent[0] > 60_000) sent.shift();
+    if (sent.length < LIMIT_PER_MIN) {
+      sent.push(now);
+      return;
+    }
+    await waitWithCountdown(60_000 - (now - sent[0]) + 250);
+  }
+}
+
 async function post<T>(query: string, variables: Record<string, unknown>, retry = true): Promise<T> {
+  await slot();
   let r: Response;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), 15_000);
   try {
     r = await fetch("https://graphql.anilist.co", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ query, variables }),
+      signal: abort.signal,
     });
   } catch {
     throw new Error("AniList no responde");
+  } finally {
+    clearTimeout(timer);
   }
   if (r.status === 429 && retry) {
     const wait = Number(r.headers.get("Retry-After")) || 30;
-    await sleep(Math.min(wait, 60) * 1000);
+    await waitWithCountdown(Math.min(wait, 60) * 1000);
     return post<T>(query, variables, false);
   }
   const body = await r.json().catch(() => null);
@@ -260,11 +298,14 @@ const PER_PAGE = 50;
 const MAX_PAGES = 100;
 
 // AniList's pageInfo.total / lastPage are not real counts (they echo the
-// page asked for, up to 5000), so a random page often fell past the end of a
-// filtered list and came back empty. The size of each filter set is found
-// with a binary search over pages instead, and kept for a day.
+// page asked for, up to 5000), so a random page could fall past the end of
+// a filtered list. Instead of counting first (many requests: AniList allows
+// 30 a minute), each roll asks random pages within what is known about the
+// filter set and learns from the answers: an empty page lowers the upper
+// bound, a short page is the last one. Bounds are kept for a day.
 const pages = new Map<string, Promise<Raw[]>>();
-const COUNTS = "atv.randomCounts";
+const BOUNDS = "atv.randomBounds";
+type Bounds = { hi: number; exact: boolean; at: number };
 
 function randomVars(f: RandomFilters): Record<string, unknown> {
   const vars: Record<string, unknown> = {
@@ -293,64 +334,65 @@ function page(vars: Record<string, unknown>, n: number): Promise<Raw[]> {
   return p;
 }
 
-async function countOf(vars: Record<string, unknown>): Promise<number> {
-  const key = JSON.stringify(vars);
-  let saved: Record<string, { n: number; at: number }> = {};
+function loadBounds(key: string): Bounds {
   try {
-    saved = JSON.parse(localStorage.getItem(COUNTS) ?? "{}");
+    const all = JSON.parse(localStorage.getItem(BOUNDS) ?? "{}") as Record<string, Bounds>;
+    const b = all[key];
+    if (b && Date.now() - b.at < 86_400_000) return b;
   } catch {
     /* none */
   }
-  const hit = saved[key];
-  if (hit && Date.now() - hit.at < 86_400_000) return hit.n;
-  const first = await page(vars, 1);
-  let n = first.length;
-  if (first.length === PER_PAGE) {
-    // the last page that still has results: each round asks four pages
-    // between lo (has results) and hi at once and keeps the gap where the
-    // results end, so ~3 rounds instead of 7 one by one
-    let lo = 1;
-    let hi = MAX_PAGES;
-    while (lo < hi) {
-      const step = Math.ceil((hi - lo) / 5);
-      const probes: number[] = [];
-      for (let k = 1; k <= 4 && lo + k * step <= hi; k++) probes.push(lo + k * step);
-      const full = await Promise.all(probes.map((p) => page(vars, p).then((l) => l.length > 0)));
-      let nextLo = lo;
-      let nextHi = hi;
-      for (let k = 0; k < probes.length; k++) {
-        if (full[k]) nextLo = probes[k];
-        else {
-          nextHi = probes[k] - 1;
-          break;
-        }
-      }
-      lo = nextLo;
-      hi = nextHi;
-    }
-    n = (lo - 1) * PER_PAGE + (await page(vars, lo)).length;
-  }
+  return { hi: MAX_PAGES, exact: false, at: Date.now() };
+}
+function saveBounds(key: string, b: Bounds) {
   try {
-    saved[key] = { n, at: Date.now() };
-    const keys = Object.keys(saved);
-    if (keys.length > 200) delete saved[keys[0]];
-    localStorage.setItem(COUNTS, JSON.stringify(saved));
+    const all = JSON.parse(localStorage.getItem(BOUNDS) ?? "{}") as Record<string, Bounds>;
+    all[key] = { ...b, at: Date.now() };
+    const keys = Object.keys(all);
+    if (keys.length > 200) delete all[keys[0]];
+    localStorage.setItem(BOUNDS, JSON.stringify(all));
   } catch {
     /* storage unavailable */
   }
-  return n;
 }
 
 /** Up to `n` different random series matching the filters (none: []). */
 export async function randomMedia(f: RandomFilters, n: number): Promise<Media[]> {
   const vars = randomVars(f);
-  const total = await countOf(vars);
-  if (total === 0) return [];
-  const picks = new Set<number>();
-  while (picks.size < Math.min(n, total)) picks.add(Math.floor(Math.random() * total));
-  // the pages the picks fall on, all at once
+  const key = JSON.stringify(vars);
+  const b = loadBounds(key);
+  const first = await page(vars, 1);
+  if (first.length < PER_PAGE) {
+    // everything fits in one page
+    saveBounds(key, { hi: 1, exact: true, at: 0 });
+    const pool = [...first];
+    const out: Media[] = [];
+    while (out.length < n && pool.length) out.push(toMedia(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]));
+    return out;
+  }
   const out: Media[] = [];
-  const got = await Promise.all([...picks].map((i) => page(vars, Math.floor(i / PER_PAGE) + 1).then((list) => list[i % PER_PAGE] ?? list[list.length - 1])));
-  for (const m of got) if (m && !out.some((x) => x.id === m.id)) out.push(toMedia(m));
+  const ids = new Set<number>();
+  for (let round = 0; round < 6 && out.length < n; round++) {
+    const want = n - out.length;
+    const tries = Array.from({ length: want }, () => 1 + Math.floor(Math.random() * b.hi));
+    const got = await Promise.all(tries.map((p) => page(vars, p).then((list) => ({ p, list }))));
+    for (const { p, list } of got) {
+      if (list.length === 0) {
+        b.hi = Math.min(b.hi, p - 1);
+        continue;
+      }
+      if (list.length < PER_PAGE) {
+        b.hi = p;
+        b.exact = true;
+      }
+      const m = list[Math.floor(Math.random() * list.length)];
+      if (out.length < n && !ids.has(m.id)) {
+        ids.add(m.id);
+        out.push(toMedia(m));
+      }
+    }
+    b.hi = Math.max(1, b.hi);
+  }
+  saveBounds(key, b);
   return out;
 }

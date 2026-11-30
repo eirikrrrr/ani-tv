@@ -8,7 +8,7 @@ import "@fontsource/dotgothic16/400.css";
 import { Check, ChevronDown, Dices, Info, ListPlus, Play, RotateCcw, Star } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatLabel, genreLabel, GENRES, list, type Media, type RandomFilters } from "../anilist";
+import { formatLabel, genreLabel, GENRES, list, onAniListWait, type Media, type RandomFilters } from "../anilist";
 import { DEFAULT_FILTERS, history, rarityOf, RARITY_LABEL, remember, roll, type Pull, type Rarity } from "../random";
 import { useStored } from "../store";
 import { Fx, preloadFx } from "./Fx";
@@ -63,6 +63,11 @@ export function RandomView(props: {
       () => {},
     );
   }, []);
+  // AniList asks to wait (30 requests a minute): seconds left, shown with a cancel
+  const [waitFor, setWaitFor] = useState(0);
+  useEffect(() => onAniListWait(setWaitFor), []);
+  /** each roll's id: a cancelled roll's late answer is ignored */
+  const rollId = useRef(0);
   const timers = useRef<number[]>([]);
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -83,8 +88,10 @@ export function RandomView(props: {
     setTitleSpin((x) => x + 1);
     const filters: RandomFilters = { ...f, exclude: f.unseen ? props.seenIds : [] };
     const t0 = Date.now();
+    const id = ++rollId.current;
     roll(filters, count).then(
       (ms) => {
+        if (id !== rollId.current) return;
         later(Math.max(0, 1700 - (Date.now() - t0)), () => {
           if (ms.length === 0) {
             setPhase("empty");
@@ -104,10 +111,20 @@ export function RandomView(props: {
         });
       },
       (e: Error) => {
+        if (id !== rollId.current) return;
         setError(tErr(e.message));
         setPhase("error");
       },
     );
+  };
+
+  const cancel = () => {
+    rollId.current++;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    setCards([]);
+    setFlipped(0);
+    setPhase("idle");
   };
 
   useEffect(() => {
@@ -190,6 +207,14 @@ export function RandomView(props: {
           <p className="font-pixel relative z-10 mx-auto mt-4 w-[80%] text-center text-[16px] leading-5 text-[#ff8fb1]">{px(t("NADA CON ESOS FILTROS. ¡QUITA ALGUNO!"))}</p>
         )}
         {phase === "error" && <p className="relative z-10 mx-auto mt-4 w-[80%] text-center text-[14px] text-amber-300">{error}</p>}
+        {phase === "rolling" && waitFor > 0 && (
+          <div className="font-pixel relative z-30 mx-auto mt-5 flex w-fit items-center gap-4 rounded-lg border-2 border-dashed border-[#4a4290] bg-[#0b0920]/90 px-4 py-2 text-[16px] text-[#ffd23f]">
+            {px(t("AniList pide esperar {s} s…", { s: waitFor }))}
+            <button onClick={cancel} className="rounded border border-white/30 px-2 text-white hover:bg-white/10">
+              {px(t("Cancelar"))}
+            </button>
+          </div>
+        )}
 
         {/* ---- the big button ---- */}
         <div className="relative z-20 mt-10 flex justify-center">
