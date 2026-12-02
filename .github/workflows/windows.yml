@@ -7,9 +7,9 @@ name: Windows build
 on:
   push:
     branches: [main]
-    paths-ignore: ["site/**"]
+    paths-ignore: ["site/**", "wrangler.jsonc"]
   pull_request:
-    paths-ignore: ["site/**"]
+    paths-ignore: ["site/**", "wrangler.jsonc"]
   workflow_dispatch:
 
 concurrency:

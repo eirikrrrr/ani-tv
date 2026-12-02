@@ -1,0 +1,9 @@
+// Cloudflare Workers: serves only the static landing page in site/ (no build step).
+{
+  "name": "ani-tv",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}
