@@ -1,138 +1,101 @@
-// Anime TV landing: ES/EN switch, latest release links, petals, reveal.
+// Horizontal deck: wheel / keys / the red side button move one slide sideways; touch swipes natively.
+// On the last slide the side button turns into "back to start".
 (() => {
-  const EN = {
-    "nav.features": "Features",
-    "nav.how": "How it works",
-    "nav.download": "Download",
-    "hero.title": "Anime with your friends.",
-    "hero.lead": "A desktop anime player. Pick an episode in <b>your</b> language, start watching in seconds, and your Discord profile switches to “Watching … · Episode 5”.",
-    "hero.cta": "Download for Windows",
-    "hero.source": "View the source",
-    "hero.fine": "Free · Open source · No accounts, no ads",
-    "feat.title": "Everything you need to watch anime",
-    "f1.t": "Your languages first",
-    "f1.d": "The app reads the audio and subtitle language of every release (Spanish, Latin American Spanish, English, Japanese raws, Portuguese, French…) and ranks results by your list, then quality and seeders.",
-    "f2.t": "Starts in seconds",
-    "f2.d": "Episodes download in playback order and play with mpv right inside the window as soon as there is buffer. Jump anywhere and that part downloads first.",
-    "f3.t": "Discord Rich Presence",
-    "f3.d": "While you watch, your profile shows the cover, episode and time. Works out of the box, no login needed.",
-    "f3.k": "Watching Anime TV",
-    "f3.s": "Your favourite series",
-    "f3.e": "Episode 5 · 12:34 left",
-    "f4.t": "Stremio-compatible addons",
-    "f4.d": "In-app store, install by URL or stremio:// link, plus Torznab/RSS feeds. You choose which sources to use.",
-    "f5.t": "Rooms and casting",
-    "f5.d": "Watch in sync with friends on the same network, or send the episode to your TV over DLNA.",
-    "f6.t": "Make it yours",
-    "f6.d": "Playlists, queue, notes with snapshots, watch stats, an animated cursor with your own GIF, sakura petals and dark or light theme.",
-    "c.rooms": "LAN rooms",
-    "c.offline": "Offline",
-    "c.resume": "Continue watching",
-    "c.lists": "Playlists",
-    "c.notes": "Notes",
-    "c.stats": "Stats",
-    "c.random": "Random",
-    "c.theme": "Light theme",
-    "how.title": "How it works",
-    "s1.t": "Browse",
-    "s1.d": "AniList catalogue with covers, seasons and what is airing now.",
-    "s2.t": "Pick",
-    "s2.d": "Your sources look for the episode and the app ranks releases by your language.",
-    "s3.t": "Watch",
-    "s3.d": "In-order streaming with built-in mpv. Your friends see it on Discord.",
-    "dl.title": "Start watching anime",
-    "dl.lead": "Windows 10/11 · 64-bit. Anime TV is in alpha: it works, but expect rough edges.",
-    "dl.setup": "Installer",
-    "dl.portable": "Portable",
-    "dl.all": "Every version and release notes on",
-    "legal": "Anime TV does not host, bundle or recommend any content or site. It ships with no sources: you add your own and are responsible for using them within the laws of your country. The catalogue uses the public AniList API.",
-    "ft.issues": "Report an issue",
-    "alt.home": "Anime TV home screen",
-    "alt.how": "Diagram of how Anime TV works",
-  };
+  const deck = document.querySelector(".deck");
+  const slides = [...deck.querySelectorAll(".slide")];
+  const n = slides.length;
+  const side = document.querySelector(".side-next");
+  const navLinks = [...document.querySelectorAll(".nav nav a")];
 
-  // Spanish lives in the HTML; remember it so we can switch back.
-  const ES = {};
-  document.querySelectorAll("[data-i18n]").forEach((el) => (ES[el.dataset.i18n] = el.innerHTML));
-  document.querySelectorAll("[data-i18n-alt]").forEach((el) => (ES[el.dataset.i18nAlt] = el.alt));
+  let cur = -1;
+  const width = () => deck.clientWidth;
 
-  function setLang(lang) {
-    const dict = lang === "en" ? EN : ES;
-    document.documentElement.lang = lang;
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      const v = dict[el.dataset.i18n];
-      if (v != null) el.innerHTML = v;
-    });
-    document.querySelectorAll("[data-i18n-alt]").forEach((el) => {
-      const v = dict[el.dataset.i18nAlt];
-      if (v != null) el.alt = v;
-    });
-    const how = document.querySelector("[data-how]");
-    if (how) how.src = `img/how-it-works-${lang}.png`;
-    try { localStorage.setItem("atv.siteLang", lang); } catch {}
+  function go(k, smooth = true) {
+    k = Math.max(0, Math.min(n - 1, k));
+    deck.scrollTo({ left: k * width(), behavior: smooth ? "smooth" : "auto" });
   }
 
-  let lang = new URLSearchParams(location.search).get("lang");
-  if (lang !== "es" && lang !== "en") lang = null;
-  try { lang ||= localStorage.getItem("atv.siteLang"); } catch {}
-  if (!lang) lang = (navigator.language || "es").toLowerCase().startsWith("es") ? "es" : "en";
-  if (lang !== "es") setLang(lang);
-  document.querySelector(".lang").addEventListener("click", () =>
-    setLang(document.documentElement.lang === "es" ? "en" : "es"));
+  function mark(k) {
+    if (k === cur) return;
+    cur = k;
+    slides.forEach((s, j) => s.classList.toggle("active", j === k));
+    const last = k === n - 1;
+    side.classList.toggle("home", last);
+    document.querySelector(".side-prev").disabled = k === 0;
+    side.setAttribute("aria-label", last ? "Volver al inicio" : "Siguiente");
+    // nav: Inicio 0, Empezar 1-4, La app 5-9, Descargar 10
+    const sect = k === 0 ? 0 : k <= 4 ? 1 : k <= 9 ? 2 : 3;
+    navLinks.forEach((a, j) => a.classList.toggle("on", j === sect));
+    history.replaceState(null, "", "#" + slides[k].id);
+    if (slides[k].id === "step-2") typeDemo();
+  }
 
-  document.querySelector("[data-year]").textContent = new Date().getFullYear();
+  deck.addEventListener("scroll", () => mark(Math.round(deck.scrollLeft / width())), { passive: true });
 
-  // Latest release (pre-releases included: /releases/latest skips them).
-  const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
+  side.addEventListener("click", () => go(cur === n - 1 ? 0 : cur + 1));
+  const back = document.querySelector(".side-prev");
+  back.addEventListener("click", () => go(cur - 1));
+
+  // vertical wheel → one slide per gesture
+  let lock = 0;
+  deck.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // trackpad sideways: native
+    e.preventDefault();
+    const now = Date.now();
+    if (now < lock || Math.abs(e.deltaY) < 4) return;
+    lock = now + 700;
+    go(cur + (e.deltaY > 0 ? 1 : -1));
+  }, { passive: false });
+
+  addEventListener("keydown", (e) => {
+    const map = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, " ": 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 };
+    if (e.key === "Home") return go(0);
+    if (e.key === "End") return go(n - 1);
+    if (map[e.key]) { e.preventDefault(); go(cur + map[e.key]); }
+  });
+
+  document.querySelectorAll("[data-go]").forEach((a) =>
+    a.addEventListener("click", (e) => { e.preventDefault(); go(Number(a.dataset.go)); }));
+
+  addEventListener("resize", () => go(cur, false));
+
+  const start = Math.max(0, slides.findIndex((s) => "#" + s.id === location.hash));
+  go(start, false);
+  mark(start);
+  deck.focus({ preventScroll: true });
+
+  // download buttons → assets of the latest release (pre-releases included; /releases/latest skips them)
   fetch("https://api.github.com/repos/eirikrrrr/ani-tv/releases?per_page=1")
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
     .then(([rel]) => {
       if (!rel) return;
       document.querySelectorAll("[data-version]").forEach((el) => (el.textContent = rel.tag_name));
-      const find = (suffix) => rel.assets.find((a) => a.name.endsWith(suffix));
       document.querySelectorAll("[data-asset]").forEach((el) => {
-        const a = find(el.dataset.asset);
-        if (!a) return;
-        el.href = a.browser_download_url;
-        el.querySelector("[data-size]").textContent = `${mb(a.size)} · ${rel.tag_name}`;
+        const a = rel.assets.find((x) => x.name.endsWith(el.dataset.asset));
+        if (a) { el.href = a.browser_download_url; el.title = `${a.name} · ${(a.size / 1048576).toFixed(0)} MB`; }
       });
-      const setup = find("setup.exe");
-      if (setup) document.querySelector("[data-dl-main]").href = setup.browser_download_url;
-      const sums = find("SHA256SUMS.txt");
-      const sumsLink = document.querySelector("[data-sums]");
-      if (sums) sumsLink.href = sums.browser_download_url;
-      else sumsLink.href = rel.html_url;
     })
-    .catch(() => {}); // links already point at the releases page
+    .catch(() => {}); // the links already point at the Releases page
 
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // Reveal sections as they scroll in.
-  const targets = document.querySelectorAll(".feature, .steps li, .how-img, .download, .notice");
-  if (!still && "IntersectionObserver" in window) {
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => {
-        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
-      });
-    }, { threshold: 0.12 });
-    targets.forEach((el) => { el.classList.add("reveal"); io.observe(el); });
+  // step 2: retype the example URL, then show "Conectado"
+  let typed = false;
+  function typeDemo() {
+    if (typed) return;
+    typed = true;
+    const el = document.querySelector("[data-type]");
+    const ok = document.querySelector(".mock-foot .ok");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { ok.classList.add("show"); return; }
+    const text = el.dataset.type;
+    el.classList.add("typing");
+    el.textContent = "";
+    let i = 0;
+    const t = setInterval(() => {
+      el.textContent = text.slice(0, ++i);
+      if (i >= text.length) {
+        clearInterval(t);
+        el.classList.remove("typing");
+        setTimeout(() => ok.classList.add("show"), 500);
+      }
+    }, 45);
   }
-
-  // Sakura petals: a few at a time, never piling up.
-  if (still) return;
-  const box = document.querySelector(".petals");
-  function petal() {
-    if (document.hidden || box.childElementCount > 14) return;
-    const p = document.createElement("i");
-    p.className = "petal";
-    const s = 0.6 + Math.random() * 0.8;
-    p.style.left = `${Math.random() * 100}vw`;
-    p.style.scale = s;
-    p.style.setProperty("--drift", `${(Math.random() - 0.3) * 30}vw`);
-    p.style.setProperty("--spin", `${360 + Math.random() * 720}deg`);
-    p.style.animationDuration = `${9 + Math.random() * 8}s`;
-    p.addEventListener("animationend", () => p.remove());
-    box.appendChild(p);
-  }
-  setInterval(petal, 1100);
 })();

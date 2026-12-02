@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" width="600" height="760">
+  <!-- "Kiko", original Anime TV mascot (kitsune girl). Hand-written SVG, free to modify. -->
+  <defs>
+    <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5b45e0"/>
+      <stop offset="0.55" stop-color="#8f7cf6"/>
+      <stop offset="1" stop-color="#8de6f6"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9bcff"/>
+      <stop offset="1" stop-color="#a18ff7"/>
+    </linearGradient>
+    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5b68"/>
+      <stop offset="1" stop-color="#d70f22"/>
+    </linearGradient>
+  </defs>
+
+  <g stroke="#4b3fb0" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <!-- tail -->
+    <path d="M370 600 C480 615 555 535 530 440 C518 392 470 380 458 414 C485 480 455 545 372 560 Z" fill="url(#hair)"/>
+    <path d="M530 440 C518 392 470 380 458 414 C470 432 478 452 482 470 C503 470 522 458 530 440 Z" fill="#fff"/>
+
+    <!-- back hair -->
+    <path d="M140 250 C128 118 228 68 300 68 C372 68 472 118 460 250 C472 345 482 425 440 478 L405 438 L195 438 L160 478 C118 425 128 345 140 250 Z" fill="#9a86f2"/>
+
+    <!-- ears -->
+    <path d="M172 165 Q138 62 160 22 Q218 52 258 112 Z" fill="url(#hair)"/>
+    <path d="M182 142 Q166 84 173 56 Q206 80 232 114 Z" fill="#ffb3d6" stroke-width="3"/>
+    <path d="M428 165 Q462 62 440 22 Q382 52 342 112 Z" fill="url(#hair)"/>
+    <path d="M418 142 Q434 84 427 56 Q394 80 368 114 Z" fill="#ffb3d6" stroke-width="3"/>
+
+    <!-- legs, socks, shoes -->
+    <path d="M238 630 L272 630 L270 705 L240 705 Z" fill="#ffe7dc"/>
+    <path d="M328 630 L362 630 L360 705 L330 705 Z" fill="#ffe7dc"/>
+    <path d="M239 672 L271 672 L270 705 L240 705 Z" fill="#fff"/>
+    <path d="M329 672 L361 672 L360 705 L330 705 Z" fill="#fff"/>
+    <path d="M240 684 L270 684 M330 684 L360 684" stroke="#e5162a" stroke-width="5"/>
+    <path d="M222 718 Q222 696 255 698 Q290 698 290 720 Q290 732 255 732 Q222 732 222 718 Z" fill="#7f6cf2"/>
+    <path d="M310 720 Q310 698 345 698 Q378 696 378 718 Q378 732 345 732 Q310 732 310 720 Z" fill="#7f6cf2"/>
+
+    <!-- skirt -->
+    <path d="M192 580 Q300 602 408 580 L432 642 Q300 668 168 642 Z" fill="#2a2a33"/>
+    <path d="M240 596 L230 652 M300 600 L300 658 M360 596 L370 652" fill="none" stroke-width="3"/>
+
+    <!-- hoodie body -->
+    <path d="M208 418 Q300 392 392 418 L418 592 Q300 612 182 592 Z" fill="url(#hood)"/>
+    <path d="M232 540 Q300 556 368 540 L372 585 Q300 598 228 585 Z" fill="#ff3b4c" stroke-width="3"/>
+    <path d="M262 412 Q300 440 338 412" fill="none" stroke-width="3"/>
+    <path d="M285 428 L280 470 M315 428 L320 470" fill="none" stroke="#fff" stroke-width="4"/>
+    <circle cx="280" cy="474" r="5" fill="#fff" stroke-width="2"/>
+    <circle cx="320" cy="474" r="5" fill="#fff" stroke-width="2"/>
+    <!-- app badge -->
+    <path d="M288 494 L278 480 M312 494 L322 480" fill="none" stroke="#fff" stroke-width="4"/>
+    <rect x="270" y="494" width="60" height="44" rx="11" fill="#fff"/>
+    <rect x="279" y="502" width="42" height="28" rx="6" fill="#1e1e25" stroke="none"/>
+    <path d="M295 509 L295 523 L307 516 Z" fill="#e5162a" stroke="none"/>
+
+    <!-- left arm with remote -->
+    <rect x="118" y="238" width="34" height="86" rx="12" fill="#2c2566" transform="rotate(-18 135 281)"/>
+    <circle cx="128" cy="262" r="7" fill="#e5162a" stroke="none"/>
+    <circle cx="138" cy="284" r="4" fill="#8de6f6" stroke="none"/>
+    <circle cx="144" cy="300" r="4" fill="#ff8cc6" stroke="none"/>
+    <path d="M222 434 Q168 420 140 352 L178 336 Q202 390 242 404 Z" fill="url(#hood)"/>
+    <circle cx="156" cy="330" r="22" fill="#ffe7dc"/>
+
+    <!-- right arm with popcorn -->
+    <path d="M378 432 Q432 450 444 512 L406 518 Q400 472 364 456 Z" fill="url(#hood)"/>
+    <g>
+      <circle cx="410" cy="488" r="16" fill="#fff6d8"/>
+      <circle cx="436" cy="478" r="18" fill="#fff6d8"/>
+      <circle cx="462" cy="486" r="16" fill="#fff6d8"/>
+      <circle cx="448" cy="466" r="13" fill="#ffe9a8"/>
+      <circle cx="422" cy="468" r="12" fill="#fff6d8"/>
+      <path d="M392 494 L482 494 L470 588 L404 588 Z" fill="#fff"/>
+      <path d="M410 494 L416 588 M436 494 L437 588 M462 494 L458 588" stroke="#e5162a" stroke-width="11" stroke-linecap="butt"/>
+      <path d="M392 494 L482 494 L470 588 L404 588 Z" fill="none"/>
+    </g>
+    <circle cx="420" cy="520" r="19" fill="#ffe7dc"/>
+
+    <!-- neck + face -->
+    <path d="M280 372 L320 372 L320 412 Q300 420 280 412 Z" fill="#ffd9cb"/>
+    <ellipse cx="300" cy="265" rx="140" ry="128" fill="#ffe7dc"/>
+
+    <!-- side locks -->
+    <path d="M166 226 C148 320 168 402 206 446 C200 384 202 322 218 258 Z" fill="url(#hair)"/>
+    <path d="M434 226 C452 320 432 402 394 446 C400 384 398 322 382 258 Z" fill="url(#hair)"/>
+
+    <!-- bangs -->
+    <path d="M158 252 C148 150 228 102 300 102 C372 102 452 150 442 252 C424 220 408 198 396 182 C390 216 380 236 364 252 C354 212 340 188 326 172 C320 206 306 230 286 246 C286 206 272 182 256 170 C246 200 226 224 200 240 C206 216 206 196 212 180 C190 200 174 226 158 252 Z" fill="url(#hair)"/>
+  </g>
+
+  <!-- hair shine -->
+  <path d="M205 150 Q250 122 300 120" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+  <path d="M325 122 Q345 123 360 128" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity="0.7"/>
+
+  <!-- star clip -->
+  <path d="M392 140 L400 158 L420 160 L405 173 L410 193 L392 182 L374 193 L379 173 L364 160 L384 158 Z" fill="#ffd76b" stroke="#4b3fb0" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- eyes -->
+  <g>
+    <ellipse cx="245" cy="292" rx="31" ry="38" fill="#fff"/>
+    <ellipse cx="245" cy="297" rx="25" ry="32" fill="url(#iris)"/>
+    <ellipse cx="245" cy="300" rx="11" ry="15" fill="#2c2566"/>
+    <circle cx="236" cy="284" r="9" fill="#fff"/>
+    <circle cx="255" cy="312" r="4.5" fill="#fff"/>
+    <path d="M210 270 Q245 244 282 268" fill="none" stroke="#2c2566" stroke-width="7" stroke-linecap="round"/>
+    <path d="M211 271 L200 262" stroke="#2c2566" stroke-width="5" stroke-linecap="round"/>
+
+    <ellipse cx="355" cy="292" rx="31" ry="38" fill="#fff"/>
+    <ellipse cx="355" cy="297" rx="25" ry="32" fill="url(#iris)"/>
+    <ellipse cx="355" cy="300" rx="11" ry="15" fill="#2c2566"/>
+    <circle cx="346" cy="284" r="9" fill="#fff"/>
+    <circle cx="365" cy="312" r="4.5" fill="#fff"/>
+    <path d="M318 268 Q355 244 390 270" fill="none" stroke="#2c2566" stroke-width="7" stroke-linecap="round"/>
+    <path d="M389 271 L400 262" stroke="#2c2566" stroke-width="5" stroke-linecap="round"/>
+  </g>
+
+  <!-- brows peeking under bangs -->
+  <path d="M226 242 Q244 236 262 242 M338 242 Q356 236 374 242" fill="none" stroke="#8f7cf0" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- blush, nose, mouth -->
+  <ellipse cx="214" cy="338" rx="22" ry="10" fill="#ff8cc6" opacity="0.55"/>
+  <ellipse cx="386" cy="338" rx="22" ry="10" fill="#ff8cc6" opacity="0.55"/>
+  <path d="M204 336 l6 -6 M214 338 l6 -6 M376 336 l6 -6 M386 338 l6 -6" stroke="#ff6fb1" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="300" cy="326" r="2.5" fill="#e8a99a"/>
+  <path d="M282 342 Q300 368 318 342 Q300 350 282 342 Z" fill="#c2405f" stroke="#4b3fb0" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M291 352 Q300 360 309 352 Q300 348 291 352 Z" fill="#ff8fa8"/>
+
+  <!-- sparkles -->
+  <g fill="#fff" stroke="#7f6cf2" stroke-width="3" stroke-linejoin="round">
+    <path d="M90 170 Q95 190 112 195 Q95 200 90 220 Q85 200 68 195 Q85 190 90 170 Z"/>
+    <path d="M520 250 Q524 265 537 269 Q524 273 520 288 Q516 273 503 269 Q516 265 520 250 Z"/>
+    <path d="M500 90 Q503 101 512 104 Q503 107 500 118 Q497 107 488 104 Q497 101 500 90 Z"/>
+  </g>
+  <g fill="#ff8cc6">
+    <circle cx="70" cy="420" r="6"/>
+    <circle cx="555" cy="620" r="5"/>
+  </g>
+</svg>
