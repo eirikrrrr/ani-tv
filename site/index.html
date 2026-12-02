@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anime TV — アニメを、友達と。</title>
+  <meta name="description" content="Reproductor de anime de escritorio: elige episodios en tu idioma, empieza a verlos en segundos y enseña en Discord lo que estás viendo. Gratis y de código abierto.">
+  <meta name="theme-color" content="#0b0b0e">
+  <meta property="og:title" content="Anime TV — アニメを、友達と。">
+  <meta property="og:description" content="Mira anime en tu idioma y enseña a tus amigos lo que estás viendo.">
+  <meta property="og:image" content="img/home.png">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icon.png">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="petals" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top">
+      <img src="img/icon.png" alt="" width="32" height="32">
+      <span class="brand-name">Anime TV</span>
+      <span class="brand-jp">アニメ</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#features" data-i18n="nav.features">Funciones</a>
+      <a href="#how" data-i18n="nav.how">Cómo funciona</a>
+      <a href="#download" data-i18n="nav.download">Descargar</a>
+      <a href="https://github.com/eirikrrrr/ani-tv" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <button class="lang" type="button" aria-label="Language / Idioma">
+      <span data-l="es">ES</span><span data-l="en">EN</span>
+    </button>
+  </header>
+
+  <main id="top">
+    <!-- 一 Hero -->
+    <section class="hero">
+      <div class="hero-vertical" aria-hidden="true">アニメを、友達と。</div>
+      <div class="hero-kanji" aria-hidden="true">見</div>
+
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pixel">// アニメ・ティーヴィー</span> <span class="tag" data-version>alpha</span></p>
+        <h1>
+          <span class="h1-jp">アニメを、<br>友達と。</span>
+          <span class="h1-main" data-i18n="hero.title">Anime con tus amigos.</span>
+        </h1>
+        <p class="lead" data-i18n="hero.lead">Un reproductor de anime de escritorio. Elige un episodio en <b>tu</b> idioma, empieza a verlo en segundos, y tu perfil de Discord cambia a «Viendo … · Episodio 5».</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/eirikrrrr/ani-tv/releases" data-dl-main>
+            <span class="btn-jp">ダウンロード</span>
+            <span data-i18n="hero.cta">Descargar para Windows</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/eirikrrrr/ani-tv" target="_blank" rel="noopener" data-i18n="hero.source">Ver el código</a>
+        </div>
+        <p class="fine" data-i18n="hero.fine">Gratis · Código abierto · Sin cuentas ni anuncios</p>
+      </div>
+
+      <figure class="hero-shot">
+        <div class="frame">
+          <div class="frame-bar"><i></i><i></i><i></i><span>Anime TV</span></div>
+          <img src="img/home.png" alt="Pantalla de inicio de Anime TV" width="1360" height="860" data-i18n-alt="alt.home">
+        </div>
+        <div class="hanko" aria-hidden="true">無料</div>
+      </figure>
+    </section>
+
+    <!-- Marquee -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>アニメ</span><b>◆</b><span>字幕</span><b>◆</b><span>吹替</span><b>◆</b><span>友達</span><b>◆</b><span>ディスコード</span><b>◆</b><span>今すぐ再生</span><b>◆</b><span>一緒に見る</span><b>◆</b><span>アドオン</span><b>◆</b>
+        <span>アニメ</span><b>◆</b><span>字幕</span><b>◆</b><span>吹替</span><b>◆</b><span>友達</span><b>◆</b><span>ディスコード</span><b>◆</b><span>今すぐ再生</span><b>◆</b><span>一緒に見る</span><b>◆</b><span>アドオン</span><b>◆</b>
+      </div>
+    </div>
+
+    <!-- 二 Features -->
+    <section class="section" id="features">
+      <header class="section-head">
+        <span class="section-kanji" aria-hidden="true">特徴</span>
+        <div>
+          <p class="pixel kicker">02 — とくちょう</p>
+          <h2 data-i18n="feat.title">Todo lo que necesitas para ver anime</h2>
+        </div>
+      </header>
+
+      <div class="features">
+        <article class="feature feature-wide">
+          <div class="feature-text">
+            <span class="num" aria-hidden="true">壱</span>
+            <p class="feature-jp">言語</p>
+            <h3 data-i18n="f1.t">Primero tus idiomas</h3>
+            <p data-i18n="f1.d">La app lee el idioma del audio y de los subtítulos de cada release (español, español latino, inglés, raws en japonés, portugués, francés…) y ordena los resultados según tu lista, luego por calidad y seeders.</p>
+          </div>
+          <img src="img/picker.png" alt="" loading="lazy" width="836" height="724">
+        </article>
+
+        <article class="feature">
+          <span class="num" aria-hidden="true">弐</span>
+          <p class="feature-jp">今すぐ再生</p>
+          <h3 data-i18n="f2.t">Empieza en segundos</h3>
+          <p data-i18n="f2.d">El episodio se descarga en orden de reproducción y se ve con mpv dentro de la propia ventana en cuanto hay búfer. Si saltas a otro punto, esa parte se descarga primero.</p>
+          <img src="img/player.png" alt="" loading="lazy" width="576" height="418">
+        </article>
+
+        <article class="feature">
+          <span class="num" aria-hidden="true">参</span>
+          <p class="feature-jp">ディスコード</p>
+          <h3 data-i18n="f3.t">Discord Rich Presence</h3>
+          <p data-i18n="f3.d">Mientras ves algo, tu perfil muestra la portada, el episodio y el tiempo. Funciona sin configurar nada y sin iniciar sesión.</p>
+          <div class="discord" aria-hidden="true">
+            <div class="discord-cover"></div>
+            <div>
+              <p class="discord-k" data-i18n="f3.k">Viendo Anime TV</p>
+              <p class="discord-t" data-i18n="f3.s">Tu serie favorita</p>
+              <p class="discord-m" data-i18n="f3.e">Episodio 5 · 12:34 restante</p>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature">
+          <span class="num" aria-hidden="true">肆</span>
+          <p class="feature-jp">アドオン</p>
+          <h3 data-i18n="f4.t">Addons compatibles con Stremio</h3>
+          <p data-i18n="f4.d">Tienda dentro de la app, instalación por URL o enlace stremio:// y feeds Torznab/RSS. Tú decides qué fuentes usar.</p>
+          <img src="img/addon-modal.png" alt="" loading="lazy" width="636" height="390">
+        </article>
+
+        <article class="feature">
+          <span class="num" aria-hidden="true">伍</span>
+          <p class="feature-jp">一緒に見る</p>
+          <h3 data-i18n="f5.t">Salas y casting</h3>
+          <p data-i18n="f5.d">Mira en sincronía con tus amigos en la misma red, o manda el episodio a la tele por DLNA.</p>
+          <ul class="chips">
+            <li data-i18n="c.rooms">Salas LAN</li><li>DLNA</li><li data-i18n="c.offline">Offline</li><li data-i18n="c.resume">Continuar viendo</li>
+          </ul>
+        </article>
+
+        <article class="feature feature-wide feature-rev">
+          <div class="feature-text">
+            <span class="num" aria-hidden="true">陸</span>
+            <p class="feature-jp">自分だけの</p>
+            <h3 data-i18n="f6.t">Hazla tuya</h3>
+            <p data-i18n="f6.d">Listas, cola, notas con capturas, estadísticas de lo que ves, cursor animado con tu propio GIF, pétalos de sakura y tema oscuro o claro.</p>
+            <ul class="chips">
+              <li data-i18n="c.lists">Listas</li><li data-i18n="c.notes">Notas</li><li data-i18n="c.stats">Estadísticas</li><li data-i18n="c.random">Aleatorio</li><li data-i18n="c.theme">Tema claro</li>
+            </ul>
+          </div>
+          <img src="img/details-light.png" alt="" loading="lazy" width="1360" height="860">
+        </article>
+      </div>
+    </section>
+
+    <!-- 三 How it works -->
+    <section class="section" id="how">
+      <header class="section-head">
+        <span class="section-kanji" aria-hidden="true">仕組</span>
+        <div>
+          <p class="pixel kicker">03 — しくみ</p>
+          <h2 data-i18n="how.title">Cómo funciona</h2>
+        </div>
+      </header>
+      <ol class="steps">
+        <li><span class="step-jp">探す</span><b data-i18n="s1.t">Explora</b><span data-i18n="s1.d">Catálogo de AniList con portadas, temporadas y lo que está en emisión.</span></li>
+        <li><span class="step-jp">選ぶ</span><b data-i18n="s2.t">Elige</b><span data-i18n="s2.d">Tus fuentes buscan el episodio y la app ordena los releases por tu idioma.</span></li>
+        <li><span class="step-jp">見る</span><b data-i18n="s3.t">Mira</b><span data-i18n="s3.d">Streaming en orden con mpv integrado. Tus amigos lo ven en Discord.</span></li>
+      </ol>
+      <img class="how-img" src="img/how-it-works-es.png" alt="Diagrama de cómo funciona Anime TV" loading="lazy" width="1920" height="705" data-how data-i18n-alt="alt.how">
+    </section>
+
+    <!-- 四 Download -->
+    <section class="section download" id="download">
+      <div class="download-bg" aria-hidden="true">始めよう</div>
+      <p class="pixel kicker">04 — ダウンロード</p>
+      <h2 data-i18n="dl.title">Empieza a ver anime</h2>
+      <p class="lead" data-i18n="dl.lead">Windows 10/11 · 64 bits. Anime TV está en alpha: funciona, pero puede haber detalles por pulir.</p>
+      <div class="dl-grid">
+        <a class="dl" href="https://github.com/eirikrrrr/ani-tv/releases" data-asset="setup.exe">
+          <span class="dl-k" data-i18n="dl.setup">Instalador</span><span class="dl-f">.exe</span><span class="dl-s" data-size></span>
+        </a>
+        <a class="dl" href="https://github.com/eirikrrrr/ani-tv/releases" data-asset=".msi">
+          <span class="dl-k">MSI</span><span class="dl-f">.msi</span><span class="dl-s" data-size></span>
+        </a>
+        <a class="dl" href="https://github.com/eirikrrrr/ani-tv/releases" data-asset="portable.zip">
+          <span class="dl-k" data-i18n="dl.portable">Portable</span><span class="dl-f">.zip</span><span class="dl-s" data-size></span>
+        </a>
+      </div>
+      <p class="fine"><span data-i18n="dl.all">Todas las versiones y notas en</span> <a href="https://github.com/eirikrrrr/ani-tv/releases">GitHub Releases</a> · <a href="#" data-sums>SHA256SUMS</a></p>
+    </section>
+
+    <!-- 注意 -->
+    <section class="notice">
+      <span class="notice-jp" aria-hidden="true">注意</span>
+      <p data-i18n="legal">Anime TV no aloja, incluye ni recomienda ningún contenido ni sitio. Viene sin fuentes: tú añades las tuyas y eres responsable de usarlas de acuerdo con las leyes de tu país. El catálogo usa la API pública de AniList.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand">
+      <img src="img/icon.png" alt="" width="24" height="24">
+      <span class="brand-name">Anime TV</span>
+      <span class="brand-jp">アニメ</span>
+    </div>
+    <p><a href="https://github.com/eirikrrrr/ani-tv">GitHub</a> · <a href="https://github.com/eirikrrrr/ani-tv/issues" data-i18n="ft.issues">Reportar un problema</a></p>
+    <p class="pixel">© <span data-year>2026</span> Anime TV · ありがとう</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
