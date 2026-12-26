@@ -13,6 +13,7 @@ import { allEpisodes, epLabel, epShort, kindOf, nextEpisode, prevEpisode, splitE
 import type { DiscordStatus } from "../discord";
 import type { Saved } from "../store";
 import { t, tn } from "../i18n";
+import { ExtrasSection } from "./Extras";
 
 const meta = (m: Pick<Media, "id" | "year" | "format" | "episodes" | "seasons">) =>
   [
@@ -436,6 +437,7 @@ export function Details(props: {
       )}
       </Reveal>
       )}
+      <ExtrasSection id={m.id} />
     </div>
   );
 }

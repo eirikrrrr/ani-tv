@@ -166,6 +166,9 @@ async function post<T>(query: string, variables: Record<string, unknown>, retry 
 const gql = <T,>(query: string, variables: Record<string, unknown>): Promise<T> =>
   cached(query + JSON.stringify(variables), () => post<T>(query, variables));
 
+/** A query of another module, with the same limits (not cached here). */
+export const query = <T,>(q: string, variables: Record<string, unknown>) => post<T>(q, variables);
+
 export async function list(q: ListQuery): Promise<Media[]> {
   // unset filters are left out, not sent as null: AniList returns nothing for
   // `format: null` combined with `format_not`
