@@ -6,6 +6,7 @@ import {
   Dices,
   Sparkles,
   Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
+import { epShort, watchLabel } from "../episodes";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
 import type { DiscordStatus } from "../discord";
@@ -114,7 +115,7 @@ export function TopBar(props: {
         <input
           value={props.query}
           onChange={(e) => props.onQuery(e.target.value)}
-          placeholder={t("Buscar anime")}
+          placeholder={t("Buscar películas, series, anime…")}
           className="w-full bg-transparent text-[15px] outline-none placeholder:text-muted"
         />
       </label>
@@ -227,7 +228,7 @@ export function Sidebar(props: {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px]">{p.title}</span>
                 <span className="text-sm text-muted">
-                  EP {p.episode}
+                  {epShort(p.id, p.episode)}
                   {partial && ` · ${fmtTime(at.pos)}`}
                 </span>
                 {partial && (
@@ -239,7 +240,7 @@ export function Sidebar(props: {
             </button>
             <button
               onClick={() => props.onResume(p)}
-              title={t("Ver episodio {n}", { n: p.episode })}
+              title={watchLabel(p.id, p.episode)}
               className="grid size-8 shrink-0 place-items-center rounded-full hover:bg-accent hover:text-white"
             >
               <Play size={15} fill="currentColor" />
@@ -276,7 +277,7 @@ function RetroRandom(props: { on: boolean; onClick: () => void }) {
   return (
     <button
       onClick={props.onClick}
-      className={`retro-nav flex h-11 shrink-0 items-center rounded-xl border border-accent bg-transparent pr-2 pl-4 ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija tu próximo anime")}>
+      className={`retro-nav flex h-11 shrink-0 items-center rounded-xl border border-accent bg-transparent pr-2 pl-4 ${props.on ? "retro-nav-on" : ""}`} title={t("Aleatorio: deja que el azar elija qué ver")}>
       <b className="font-pixel text-[16px] tracking-wider">{t("ALEATORIO")}</b>
       <PixelStar />
     </button>

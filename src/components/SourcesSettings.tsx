@@ -211,7 +211,7 @@ export function SourcesList(props: { sources: Source[]; onChange: (s: Source[]) 
               <input
                 value={draft.categories ?? ""}
                 onChange={(e) => setDraft({ ...draft, categories: e.target.value })}
-                placeholder={t("Categorías (por defecto 5070, anime)")}
+                placeholder={t("Categorías (vacío = según lo que busques)")}
                 className={input}
               />
             </div>

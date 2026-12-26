@@ -27,7 +27,7 @@ use serde::Serialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio_util::io::ReaderStream;
 
-use crate::release;
+use crate::{release, scene};
 
 const VIDEO_EXT: &[&str] = &["mkv", "mp4", "avi", "webm", "m4v", "mov", "ts", "wmv", "flv"];
 
@@ -118,12 +118,16 @@ fn is_video(name: &str) -> bool {
 
 /// Which file of a torrent to play: the one the addon named, else a video
 /// whose name says it is the wanted episode, else the largest video, else
-/// the largest file.
-pub fn choose_file(files: &[(String, u64)], file_idx: Option<usize>, episode: Option<u32>) -> Option<usize> {
+/// the largest file. With a `season` (series that are not anime) the file
+/// must be of that season; `None` when the torrent does not have it.
+pub fn choose_file(files: &[(String, u64)], file_idx: Option<usize>, season: Option<u32>, episode: Option<u32>) -> Option<usize> {
     if let Some(i) = file_idx.filter(|i| *i < files.len()) {
         return Some(i);
     }
     let videos: Vec<usize> = (0..files.len()).filter(|i| is_video(&files[*i].0)).collect();
+    if let (Some(s), Some(ep), true) = (season, episode, videos.len() > 1) {
+        return choose_in_season(files, &videos, s, ep);
+    }
     if let Some(ep) = episode {
         let base = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_string();
         let matching: Vec<usize> =
@@ -144,6 +148,31 @@ pub fn choose_file(files: &[(String, u64)], file_idx: Option<usize>, episode: Op
         .into_iter()
         .max_by_key(|i| files[*i].1)
         .or_else(|| (0..files.len()).max_by_key(|i| files[*i].1))
+}
+
+/// "S02E05" or "2x05" in the file name, else the episode number alone inside
+/// a "Season 2" folder (or a torrent of a single season).
+fn choose_in_season(files: &[(String, u64)], videos: &[usize], season: u32, episode: u32) -> Option<usize> {
+    let split = |i: usize| {
+        let p = files[i].0.as_str();
+        p.rfind(['/', '\\']).map_or(("", p), |k| (&p[..k], &p[k + 1..]))
+    };
+    let largest = |v: Vec<usize>| v.into_iter().max_by_key(|i| files[*i].1);
+    let named = |i: &usize| scene::span(split(*i).1).filter(|s| s.episodes.is_some());
+    if let Some(i) = largest(videos.iter().copied().filter(|i| named(i).is_some_and(|s| s.has(season, episode))).collect()) {
+        return Some(i);
+    }
+    // the innermost folder that names a season decides
+    let folder = |i: usize| split(i).0.rsplit(['/', '\\']).find_map(scene::span);
+    largest(
+        videos
+            .iter()
+            .copied()
+            .filter(|i| named(i).is_none())
+            .filter(|i| folder(*i).is_none_or(|s| s.season == season && s.season_end == season))
+            .filter(|i| release::parse(split(*i).1).has_episode(episode))
+            .collect(),
+    )
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -320,10 +349,10 @@ impl Engine {
     /// Tries each source in turn (a .torrent link, a magnet…) and returns
     /// the first that opens. A link that turns out to be a video is
     /// returned as `direct`.
-    pub async fn open_any(&self, sources: &[String], file_idx: Option<usize>, episode: Option<u32>) -> anyhow::Result<Opened> {
+    pub async fn open_any(&self, sources: &[String], file_idx: Option<usize>, season: Option<u32>, episode: Option<u32>) -> anyhow::Result<Opened> {
         let mut errors = Vec::new();
         for src in sources.iter().map(|s| s.trim()).filter(|s| !s.is_empty()) {
-            match self.open(src, file_idx, episode).await {
+            match self.open(src, file_idx, season, episode).await {
                 Ok(o) => return Ok(o),
                 Err(e) => errors.push(e.to_string()),
             }
@@ -337,7 +366,7 @@ impl Engine {
 
     /// Adds a torrent (magnet or http link), keeps only the file to play
     /// and returns its local streaming URL.
-    pub async fn open(&self, source: &str, file_idx: Option<usize>, episode: Option<u32>) -> anyhow::Result<Opened> {
+    pub async fn open(&self, source: &str, file_idx: Option<usize>, season: Option<u32>, episode: Option<u32>) -> anyhow::Result<Opened> {
         let add = if source.starts_with("http://") || source.starts_with("https://") {
             match probe(source).await? {
                 Link::Torrent(bytes) => AddTorrent::from_bytes(bytes),
@@ -399,7 +428,12 @@ impl Engine {
                 cache_write(dir, &hash, &bytes);
             }
         }
-        let idx = choose_file(&files, file_idx, episode).ok_or_else(|| anyhow::anyhow!("el torrent no tiene archivos"))?;
+        let Some(idx) = choose_file(&files, file_idx, season, episode) else {
+            if !already {
+                let _ = self.session.delete(TorrentIdOrHash::Id(id), false).await;
+            }
+            anyhow::bail!(if files.is_empty() { "el torrent no tiene archivos" } else { "el torrent no contiene este episodio" });
+        };
         // the same torrent may already be downloading another file (a pack
         // in the download queue): keep that one selected too
         let mut keep = HashSet::from([idx]);
@@ -667,19 +701,37 @@ mod tests {
             ("Show/Extras/NCOP.mkv", 200),
             ("Show/cover.jpg", 5),
         ]);
-        assert_eq!(choose_file(&pack, Some(3), Some(2)), Some(3), "the addon's choice wins");
-        assert_eq!(choose_file(&pack, None, Some(2)), Some(1));
-        assert_eq!(choose_file(&pack, None, None), Some(0), "largest video");
-        assert_eq!(choose_file(&pack, Some(99), Some(3)), Some(2), "out-of-range index ignored");
+        assert_eq!(choose_file(&pack, Some(3), None, Some(2)), Some(3), "the addon's choice wins");
+        assert_eq!(choose_file(&pack, None, None, Some(2)), Some(1));
+        assert_eq!(choose_file(&pack, None, None, None), Some(0), "largest video");
+        assert_eq!(choose_file(&pack, Some(99), None, Some(3)), Some(2), "out-of-range index ignored");
 
         let single = f(&[("[G] Show - 05.mkv", 900), ("readme.txt", 1)]);
-        assert_eq!(choose_file(&single, None, Some(7)), Some(0), "a lone video plays even if numbered differently");
+        assert_eq!(choose_file(&single, None, None, Some(7)), Some(0), "a lone video plays even if numbered differently");
 
         let unnumbered = f(&[("Show/a.mkv", 10), ("Show/b.mkv", 10), ("Show/c.mkv", 10)]);
-        assert_eq!(choose_file(&unnumbered, None, Some(2)), Some(1), "n-th video by name");
+        assert_eq!(choose_file(&unnumbered, None, None, Some(2)), Some(1), "n-th video by name");
 
-        assert_eq!(choose_file(&f(&[("x.iso", 5), ("y.bin", 9)]), None, None), Some(1));
-        assert_eq!(choose_file(&[], None, None), None);
+        assert_eq!(choose_file(&f(&[("x.iso", 5), ("y.bin", 9)]), None, None, None), Some(1));
+        assert_eq!(choose_file(&[], None, None, None), None);
+    }
+
+    #[test]
+    fn picks_the_right_season() {
+        let show = f(&[
+            ("Show/Season 1/Show.S01E02.mkv", 900),
+            ("Show/Season 2/Show.S02E01.mkv", 700),
+            ("Show/Season 2/Show.S02E02.mkv", 800),
+        ]);
+        assert_eq!(choose_file(&show, None, Some(2), Some(2)), Some(2));
+        assert_eq!(choose_file(&show, None, Some(1), Some(2)), Some(0));
+        assert_eq!(choose_file(&show, None, Some(3), Some(1)), None, "better an error than another episode");
+
+        let folders = f(&[("Show/Season 1/02 - Title.mkv", 9), ("Show/Season 2/02 - Title.mkv", 5), ("Show/Season 2/Episode 3.mkv", 5)]);
+        assert_eq!(choose_file(&folders, None, Some(2), Some(3)), Some(2));
+
+        let single = f(&[("Show.mkv", 9), ("info.txt", 1)]);
+        assert_eq!(choose_file(&single, None, Some(2), Some(2)), Some(0), "a lone video plays");
     }
 
     async fn serve(ty: &'static str, body: &'static [u8]) -> String {

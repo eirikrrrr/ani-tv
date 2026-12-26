@@ -3,6 +3,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./discord";
+import { imdbOf, isFilm, splitEpisode } from "./episodes";
+import type { Saved } from "./store";
 import { t, tErr } from "./i18n";
 
 export type Lang = "ja" | "en" | "es" | "es-419" | "pt-BR" | "fr" | "de" | "it" | "multi";
@@ -94,10 +96,28 @@ export type Wanted = {
   titles: string[];
   episode: number | null;
   season: number | null;
-  /** for addons, which look series up by id */
-  anilistId: number;
+  /** for addons, which look titles up by id: one of the two */
+  anilistId: number | null;
+  imdbId: string | null;
+  year: number | null;
   movie: boolean;
 };
+
+/** What to look for to watch this episode. */
+export function wantedFor(m: Saved, episode: number): Wanted {
+  const movie = isFilm(m);
+  const imdbId = imdbOf(m.id);
+  const { season, n } = splitEpisode(m.id, episode);
+  return {
+    titles: [m.romaji, m.title].filter((x, i, a): x is string => !!x && a.indexOf(x) === i),
+    episode: movie ? null : n,
+    season,
+    anilistId: imdbId ? null : m.id,
+    imdbId,
+    year: m.year,
+    movie,
+  };
+}
 
 const msg = (e: unknown) => tErr(typeof e === "string" ? e : e instanceof Error ? e.message : String(e));
 

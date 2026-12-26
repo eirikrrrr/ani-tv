@@ -2,6 +2,7 @@
 // room itself (code, members, what is playing, chat, reactions).
 
 import { Check, Copy, Crown, DoorOpen, Loader2, LogIn, Play, Send, ShieldCheck, Users, Wifi } from "lucide-react";
+import { epLabel } from "../episodes";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { REACTIONS, type Member, type Room } from "../rooms";
 import { fmtTime } from "../resume";
@@ -178,7 +179,7 @@ function InRoom(props: { room: Room; name: string; notify: (text: string) => voi
               <img src={r.current.media.cover} alt="" className="h-20 w-14 rounded-xl object-cover" />
               <div className="min-w-0">
                 <p className="truncate text-[16px] font-medium">{r.current.media.title}</p>
-                <p className="text-[14px] text-muted">{t("Episodio {n}", { n: r.current.episode })}</p>
+                <p className="text-[14px] text-muted">{epLabel(r.current.media.id, r.current.episode)}</p>
                 {!info.host && sync && (
                   <p className="mt-1 text-[13px] text-muted">
                     {sync.playing ? t("Reproduciendo") : t("En pausa")} · {fmtTime(sync.pos)}

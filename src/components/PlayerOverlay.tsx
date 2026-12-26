@@ -5,6 +5,7 @@
 // are sent to it as `player-action`.
 
 import { emitTo, listen } from "@tauri-apps/api/event";
+import { epLabel } from "../episodes";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Cast, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
   RotateCcw, RotateCw, SkipForward, Upload, Users, Volume1, Volume2, VolumeX,
@@ -399,7 +400,7 @@ export default function PlayerOverlay() {
           <div className="min-w-0 flex-1 pt-0.5">
             <p className="truncate text-[19px] leading-tight font-semibold drop-shadow">{info?.series ?? ""}</p>
             <p className="mt-0.5 truncate text-[13.5px] text-white/65">
-              <span className="font-semibold text-accent">{t("Episodio {n}", { n: info?.episode ?? "" })}</span>
+              <span className="font-semibold text-accent">{info ? epLabel(info.mediaId, info.episode) : ""}</span>
               {info?.release && <span className="ml-2">{info.release}</span>}
             </p>
           </div>
@@ -444,7 +445,7 @@ export default function PlayerOverlay() {
           ) : (
             <>
               <p className="text-[12px] font-semibold tracking-[0.15em] text-white/60 uppercase">{t("A continuación")}</p>
-              <p className="mt-0.5 text-[16px] font-medium">{t("Episodio {n}", { n: (info?.episode ?? 0) + 1 })}</p>
+              <p className="mt-0.5 text-[16px] font-medium">{info?.nextEpisode != null ? epLabel(info.mediaId, info.nextEpisode) : t("Siguiente en la cola")}</p>
               <div className="mt-3 flex gap-2">
                 <button onClick={() => act("next")} className="flex h-10 items-center gap-2 rounded-full bg-white px-4 text-[14px] font-medium text-black transition-transform hover:scale-[1.03]">
                   {countdown != null ? (

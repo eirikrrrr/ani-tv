@@ -16,6 +16,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::release::{self, Lang, ParsedName};
 
+/// What is being searched: decides the Torznab category and how release
+/// names are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Anime,
+    Movie,
+    Series,
+}
+
+impl Kind {
+    /// Torznab category: TV/Anime, Movies, TV
+    fn category(self) -> &'static str {
+        match self {
+            Kind::Anime => ANIME_CATEGORY,
+            Kind::Movie => "2000",
+            Kind::Series => "5000",
+        }
+    }
+}
+
 /// Torznab category for anime (TV/Anime).
 pub const ANIME_CATEGORY: &str = "5070";
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -30,7 +50,8 @@ pub enum SourceKind {
         url: String,
         #[serde(default)]
         api_key: Option<String>,
-        /// comma-separated Torznab categories; default: anime (5070)
+        /// comma-separated Torznab categories; default: the ones of what is
+        /// searched (anime 5070, films 2000, series 5000)
         #[serde(default)]
         categories: Option<String>,
     },
@@ -112,9 +133,12 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// The URL to request for `query` (empty query = latest items).
-pub fn request_url(kind: &SourceKind, query: &str) -> Result<url::Url, Error> {
+pub fn request_url(kind: &SourceKind, query: &str, what: Kind) -> Result<url::Url, Error> {
     match kind {
         SourceKind::Torznab { url, api_key, categories } => {
+            // "5070" was the default when the app only had anime: written by
+            // hand it means the same, not "no films"
+            let cat = categories.as_deref().map(str::trim).filter(|c| !c.is_empty() && *c != ANIME_CATEGORY).unwrap_or(what.category());
             let mut u = url::Url::parse(url.trim()).map_err(|e| Error::Url(e.to_string()))?;
             if !u.path().trim_end_matches('/').ends_with("/api") {
                 let p = format!("{}/api", u.path().trim_end_matches('/'));
@@ -133,7 +157,7 @@ pub fn request_url(kind: &SourceKind, query: &str) -> Result<url::Url, Error> {
                 }
                 qp.append_pair("t", "search");
                 qp.append_pair("q", query);
-                qp.append_pair("cat", categories.as_deref().filter(|c| !c.trim().is_empty()).unwrap_or(ANIME_CATEGORY));
+                qp.append_pair("cat", cat);
                 if let Some(k) = api_key.as_deref().filter(|k| !k.is_empty()) {
                     qp.append_pair("apikey", k);
                 }
@@ -346,10 +370,16 @@ pub fn parse_feed(xml: &str, source_id: &str) -> Result<Vec<Release>, Error> {
 }
 
 /// One source, one query.
-pub async fn search_source(src: &Source, query: &str) -> Result<Vec<Release>, Error> {
-    let url = request_url(&src.kind, query)?;
+pub async fn search_source(src: &Source, query: &str, what: Kind) -> Result<Vec<Release>, Error> {
+    let url = request_url(&src.kind, query, what)?;
     let body = fetch(url).await?;
     let mut releases = parse_feed(&body, &src.id)?;
+    if what != Kind::Anime {
+        for r in &mut releases {
+            (r.parsed.audio, r.parsed.subs) = crate::scene::languages(&r.title);
+            r.parsed.raw = false;
+        }
+    }
     if let Some(lang) = src.default_subs {
         for r in &mut releases {
             if r.parsed.subs.is_empty() && !r.parsed.raw {
@@ -374,35 +404,36 @@ pub struct SearchOutcome {
     pub errors: Vec<SourceError>,
 }
 
-/// Every enabled source, concurrently: feeds once per title variant, addons
+/// Every enabled source, concurrently: feeds once per query, addons
 /// once for the target episode. Duplicates (same info hash, or same name)
 /// are dropped, keeping the first (addon results carry the file to play);
 /// per-source failures are reported without failing the whole search.
-pub async fn search_all(sources: &[Source], titles: &[String], target: Option<crate::addons::Target>) -> SearchOutcome {
-    search_all_with(sources, titles, target, crate::addons::MAPPING_URL).await
+pub async fn search_all(sources: &[Source], queries: &[String], what: Kind, target: Option<crate::addons::Target>) -> SearchOutcome {
+    search_all_with(sources, queries, what, target, crate::addons::MAPPING_URL).await
 }
 
 pub async fn search_all_with(
     sources: &[Source],
-    titles: &[String],
+    queries: &[String],
+    what: Kind,
     target: Option<crate::addons::Target>,
     mapping_url: &str,
 ) -> SearchOutcome {
     use futures::future::BoxFuture;
-    let titles: Vec<&String> = titles.iter().filter(|t| !t.trim().is_empty()).take(3).collect();
+    let queries: Vec<&String> = queries.iter().filter(|t| !t.trim().is_empty()).take(3).collect();
     let mut jobs: Vec<BoxFuture<'_, (&Source, Result<Vec<Release>, Error>)>> = Vec::new();
     for s in sources.iter().filter(|s| s.enabled) {
         match &s.kind {
             SourceKind::Stremio { url, types, id_prefixes } => {
-                let Some(t) = target else { continue };
+                let Some(t) = target.clone() else { continue };
                 let support = crate::addons::StreamSupport { types: types.clone(), id_prefixes: id_prefixes.clone() };
                 jobs.push(Box::pin(async move {
                     (s, crate::addons::streams(&s.id, url, &support, &t, mapping_url).await)
                 }));
             }
             _ => {
-                for t in &titles {
-                    jobs.push(Box::pin(async move { (s, search_source(s, t).await) }));
+                for q in &queries {
+                    jobs.push(Box::pin(async move { (s, search_source(s, q, what).await) }));
                 }
             }
         }
@@ -530,16 +561,28 @@ mod tests {
     fn request_urls() {
         let k = SourceKind::Torznab { url: "http://localhost:9696/1/".into(), api_key: Some("KEY".into()), categories: None };
         assert_eq!(
-            request_url(&k, "Sousou no Frieren").unwrap().as_str(),
+            request_url(&k, "Sousou no Frieren", Kind::Anime).unwrap().as_str(),
             "http://localhost:9696/1/api?t=search&q=Sousou+no+Frieren&cat=5070&apikey=KEY"
         );
         let k = SourceKind::Torznab { url: "http://h/api/v2.0/indexers/all/results/torznab/api?apikey=OLD&x=1".into(), api_key: Some("NEW".into()), categories: Some("5070,2000".into()) };
-        let u = request_url(&k, "x").unwrap();
+        let u = request_url(&k, "x", Kind::Movie).unwrap();
         assert_eq!(u.path(), "/api/v2.0/indexers/all/results/torznab/api");
         assert_eq!(u.query(), Some("x=1&t=search&q=x&cat=5070%2C2000&apikey=NEW"));
 
         let k = SourceKind::Rss { url: "https://example.org/?page=rss&q={query}&c=1_0".into() };
-        assert_eq!(request_url(&k, "Frieren 12").unwrap().as_str(), "https://example.org/?page=rss&q=Frieren+12&c=1_0");
+        assert_eq!(request_url(&k, "Frieren 12", Kind::Anime).unwrap().as_str(), "https://example.org/?page=rss&q=Frieren+12&c=1_0");
+    }
+
+    #[test]
+    fn categories_follow_what_is_searched() {
+        let cat = |categories: Option<&str>, what| {
+            let k = SourceKind::Torznab { url: "http://h/api".into(), api_key: None, categories: categories.map(Into::into) };
+            request_url(&k, "x", what).unwrap().query_pairs().find(|(k, _)| k == "cat").unwrap().1.into_owned()
+        };
+        assert_eq!(cat(None, Kind::Movie), "2000");
+        assert_eq!(cat(Some(""), Kind::Series), "5000");
+        assert_eq!(cat(Some("5070"), Kind::Movie), "2000", "the old default written by hand");
+        assert_eq!(cat(Some("5070,2000"), Kind::Anime), "5070,2000", "the user's own list is kept");
     }
 
     #[test]
@@ -587,7 +630,7 @@ mod tests {
                 kind: SourceKind::Rss { url: bad } },
         ];
         // two titles hit each source twice: duplicates must collapse
-        let out = search_all(&sources, &["Frieren".into(), "Sousou no Frieren".into()], None).await;
+        let out = search_all(&sources, &["Frieren".into(), "Sousou no Frieren".into()], Kind::Anime, None).await;
         assert_eq!(out.releases.len(), 3);
         let from_feed = out.releases.iter().find(|r| r.source == "b").unwrap();
         assert_eq!(from_feed.parsed.subs, vec![Lang::Es], "the source's default subtitle language applies");

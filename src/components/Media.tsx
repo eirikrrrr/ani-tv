@@ -7,13 +7,23 @@ import {
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { fraction, usePositions, WATCHED_AT } from "../resume";
 import type { OfflineState } from "../offline";
-import { availableEpisodes, byId, formatLabel, genreLabel, type Media } from "../anilist";
+import { formatLabel, genreLabel, type Media } from "../anilist";
+import { byId } from "../catalog";
+import { allEpisodes, epLabel, epShort, kindOf, nextEpisode, prevEpisode, splitEpisode } from "../episodes";
 import type { DiscordStatus } from "../discord";
 import type { Saved } from "../store";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 
-const meta = (m: Pick<Media, "year" | "format" | "episodes">) =>
-  [m.year, formatLabel(m.format), m.episodes ? `${m.episodes} eps` : null].filter(Boolean).join(" · ");
+const meta = (m: Pick<Media, "id" | "year" | "format" | "episodes" | "seasons">) =>
+  [
+    m.year,
+    // an anime and a series of the same name are told apart
+    kindOf(m.id) === "anime" && m.format !== "MOVIE" ? `Anime · ${formatLabel(m.format)}` : formatLabel(m.format),
+    m.seasons && m.seasons.length > 1 ? tn(m.seasons.length, "{n} temporada", "{n} temporadas") : null,
+    m.episodes && kindOf(m.id) !== "movie" ? `${m.episodes} eps` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /** Sakura petals drifting over the hero (off with Settings → visual effects). */
 function Petals() {
@@ -278,22 +288,30 @@ export function Details(props: {
 }) {
   const [m, setM] = useState<Media | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [season, setSeason] = useState<number | null>(null);
   const pos = usePositions();
   useEffect(() => {
     setM(null);
     setError(null);
+    setSeason(null);
     byId(props.id).then(setM, (e: Error) => setError(e.message));
   }, [props.id]);
 
   if (error) return <Empty title={t("No se pudo cargar la serie")} text={error} />;
   if (!m) return <div className="h-[320px] animate-pulse rounded-[28px] bg-panel" />;
 
-  const eps = availableEpisodes(m);
+  const all = allEpisodes(m);
+  const eps = all.length;
+  const movie = kindOf(m.id) === "movie";
   const left = (ep: number) => {
     const f = fraction(pos.of(m.id, ep));
     return f > 0 && f < WATCHED_AT ? f : 0;
   };
-  const next = Math.min(Math.max(props.watchedUpTo, 1), Math.max(eps, 1));
+  // where to go on; an episode past the last one aired stays at the last
+  const next = all.find((ep) => ep >= props.watchedUpTo) ?? all[eps - 1] ?? 1;
+  const seasons = m.seasons ?? [];
+  const shownSeason = season ?? splitEpisode(m.id, next).season;
+  const shown = seasons.length > 1 ? all.filter((ep) => splitEpisode(m.id, ep).season === shownSeason) : all;
   return (
     <div className="fade-in">
       <section className="relative overflow-hidden rounded-[28px] bg-black text-white shadow-soft">
@@ -332,7 +350,7 @@ export function Details(props: {
                 onClick={() => props.onWatch(m, next)}
                 className="flex h-12 items-center gap-2 rounded-full bg-white px-7 text-[16px] font-medium text-black hover:bg-white/90 disabled:opacity-50"
               >
-                <Play size={17} fill="currentColor" /> {props.watchedUpTo > 1 ? t("Continuar · EP {n}", { n: next }) : t("Ver episodio 1")}
+                <Play size={17} fill="currentColor" /> {movie ? t("Ver película") : props.watchedUpTo > 0 && next !== all[0] ? t("Continuar · {episode}", { episode: epShort(m.id, next) }) : t("Ver episodio 1")}
               </button>
               <button
                 onClick={() => props.onFavorite(m)}
@@ -348,8 +366,8 @@ export function Details(props: {
               </button>
               {props.onMenu && eps > 0 && (
                 <button
-                  onClick={(e) => props.onMenu!(m, Array.from({ length: eps }, (_, k) => k + 1), { x: e.clientX, y: e.clientY })}
-                  title={t("Añadir los episodios a una lista o a la cola")}
+                  onClick={(e) => props.onMenu!(m, all, { x: e.clientX, y: e.clientY })}
+                  title={movie ? t("Añadir a una lista o a la cola") : t("Añadir los episodios a una lista o a la cola")}
                   className="flex h-12 items-center gap-2 rounded-full bg-white/12 px-5 text-[16px] hover:bg-white/20"
                 >
                   <ListPlus size={18} /> {t("Añadir a lista")}
@@ -360,13 +378,27 @@ export function Details(props: {
         </div>
       </section>
 
+      {!movie && (
       <Reveal>
       <SectionTitle title={`${t("Episodios")}${eps ? ` · ${eps}` : ""}`} />
+      {seasons.length > 1 && (
+        <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+          {seasons.map(([s]) => (
+            <button
+              key={s}
+              onClick={() => setSeason(s)}
+              className={`h-10 shrink-0 rounded-full px-4 text-[14.5px] ${shownSeason === s ? "bg-accent text-white" : "bg-panel hover:bg-panel-2"}`}
+            >
+              {t("Temporada {n}", { n: s })}
+            </button>
+          ))}
+        </div>
+      )}
       {eps === 0 ? (
         <p className="text-muted">{t("Todavía no hay episodios emitidos.")}</p>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-3">
-          {Array.from({ length: eps }, (_, k) => k + 1).map((ep, i) => {
+          {shown.map((ep, i) => {
             const playing = props.current === ep;
             const seen = ep < props.watchedUpTo;
             const part = left(ep);
@@ -387,7 +419,7 @@ export function Details(props: {
                 }`}
               >
                 <span className={`flex items-center gap-1.5 ${seen && !playing ? "text-muted" : ""}`}>
-                  EP {ep}
+                  EP {splitEpisode(m.id, ep).n}
                   {off === "done" && <HardDriveDownload size={13} className={playing ? "" : "text-accent"} aria-label={t("Descargado")} />}
                   {(off === "downloading" || off === "queued") && <ArrowDownToLine size={13} className="animate-pulse text-muted" aria-label={t("Descargando")} />}
                 </span>
@@ -403,6 +435,7 @@ export function Details(props: {
         </div>
       )}
       </Reveal>
+      )}
     </div>
   );
 }
@@ -417,7 +450,8 @@ export function NowWatching(props: {
   onStop: () => void;
 }) {
   const { media: m, episode } = props.now;
-  const max = m.episodes ?? Infinity;
+  const prev = prevEpisode(m, episode);
+  const next = nextEpisode(m, episode);
   const shared = props.discord === "on";
   return (
     <div className="fade-in sticky bottom-0 z-20 mt-6 flex items-center gap-4 rounded-3xl bg-panel p-3 pr-4 shadow-soft max-md:bottom-20">
@@ -434,16 +468,16 @@ export function NowWatching(props: {
           </span>
           <span className="block truncate text-[16px] font-medium">{m.title}</span>
           <span className="block truncate text-[13px] text-muted">
-            {t("Episodio {n}", { n: episode })}
-            {m.episodes ? ` ${t("de {total}", { total: m.episodes })}` : ""} ·{" "}
+            {epLabel(m.id, episode)}
+            {m.episodes && kindOf(m.id) === "anime" ? ` ${t("de {total}", { total: m.episodes })}` : ""} ·{" "}
             {shared ? t("visible para tus amigos en Discord") : t("Discord no conectado")}
           </span>
         </span>
       </button>
       <div className="flex items-center gap-1.5">
         <button
-          disabled={episode <= 1}
-          onClick={() => props.onEpisode(episode - 1)}
+          disabled={prev == null}
+          onClick={() => prev != null && props.onEpisode(prev)}
           title={t("Episodio anterior")}
           className="grid size-10 place-items-center rounded-full hover:bg-panel-2 disabled:opacity-40"
         >
@@ -453,8 +487,8 @@ export function NowWatching(props: {
           <Pause size={19} fill="currentColor" />
         </button>
         <button
-          disabled={episode >= max}
-          onClick={() => props.onEpisode(episode + 1)}
+          disabled={next == null}
+          onClick={() => next != null && props.onEpisode(next)}
           title={t("Episodio siguiente")}
           className="grid size-10 place-items-center rounded-full hover:bg-panel-2 disabled:opacity-40"
         >

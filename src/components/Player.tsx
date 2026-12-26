@@ -8,6 +8,7 @@
 // and a small card here offers to reopen it.
 
 import { emitTo, listen } from "@tauri-apps/api/event";
+import { epLabel } from "../episodes";
 import { AlertTriangle, ArrowLeft, Cast as CastIcon, Check, Download, Loader2, MonitorPlay, Play, RefreshCw, SkipForward, Square, Upload, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -38,6 +39,8 @@ export function PlayerSession(props: {
   /** passed ~90% of the episode (once per session) */
   onWatched: () => void;
   onNext: (() => void) | null;
+  /** what `onNext` plays, when it is this series' next episode */
+  nextEpisode: number | null;
   /** back to the release list for this episode */
   onRepick: () => void;
   /** the torrent is open (it may be one that was being shared) */
@@ -61,7 +64,7 @@ export function PlayerSession(props: {
   castRef.current = casting;
   /** last playback position (s), here or on the TV */
   const posRef = useRef<number | null>(null);
-  const title = `${media.title} · ${t("Episodio {n}", { n: episode })}`;
+  const title = `${media.title} · ${epLabel(media.id, episode)}`;
   const audio = props.prefs.languages.filter((l) => l.track === "audio").map((l) => l.lang);
   const subs = props.prefs.languages.filter((l) => l.track === "subs").map((l) => l.lang);
 
@@ -88,6 +91,7 @@ export function PlayerSession(props: {
         cover: media.cover ?? null,
         banner: media.banner ?? null,
         hasNext: !!props.onNext,
+        nextEpisode: props.nextEpisode,
       }, start);
       setEmbedded(r.embedded);
       if (!launched.current) props.onPlaying();
@@ -114,7 +118,7 @@ export function PlayerSession(props: {
       return;
     }
     player
-      .open(sources, r.fileIdx, episode, props.downloads)
+      .open(sources, r.fileIdx, media.id, episode, props.downloads)
       .then((o) => {
         if (cancelled) return;
         if (o.direct) {
@@ -352,6 +356,7 @@ export function PlayerSession(props: {
   if (phase === "playing" || phase === "closed") {
     return createPortal(
       <MiniCard
+        mediaId={media.id}
         cover={media.cover}
         series={media.title}
         episode={episode}
@@ -395,7 +400,7 @@ export function PlayerSession(props: {
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-semibold tracking-[0.18em] text-accent uppercase">{t("Episodio {n}", { n: episode })}</p>
+            <p className="text-[13px] font-semibold tracking-[0.18em] text-accent uppercase">{epLabel(media.id, episode)}</p>
             <h2 className="mt-1 line-clamp-2 text-[34px] leading-tight font-semibold max-sm:text-[26px]">{media.title}</h2>
             <p className="mt-2 truncate text-[13px] text-white/50" title={props.release.title}>
               {props.release.title}
@@ -523,6 +528,7 @@ function PillButton(props: { onClick: () => void; children: ReactNode; icon?: Re
 
 /** mpv in its own window (not Windows): a small card to reopen / stop it. */
 function MiniCard(props: {
+  mediaId: number;
   cover: string;
   series: string;
   episode: number;
@@ -544,7 +550,7 @@ function MiniCard(props: {
           </p>
           <p className="truncate text-[15px] font-medium">{props.series}</p>
           <p className="flex gap-3 text-[13px] text-muted">
-            <span>{t("Episodio {n}", { n: props.episode })}</span>
+            <span>{epLabel(props.mediaId, props.episode)}</span>
             {props.stats && <span>↓ {player.formatSpeed(props.stats.downBps)}</span>}
           </p>
         </div>

@@ -1,6 +1,7 @@
 // AniList public GraphQL API: catalogue, covers and banners. No key needed
 // (rate limit ~90 requests/min), so results are cached per query.
 
+import { cached } from "./cache";
 import { lang, t } from "./i18n";
 
 export type Media = {
@@ -22,6 +23,8 @@ export type Media = {
   siteUrl: string;
   /** AniList users with it in a list (missing in old caches) */
   popularity?: number | null;
+  /** films and series from Cinemeta: [season, episodes aired] (episodes.ts) */
+  seasons?: [number, number][];
 };
 
 export type ListQuery = {
@@ -96,37 +99,6 @@ function toMedia(r: Raw): Media {
   };
 }
 
-// AniList may run in a degraded mode of 30 requests/min, so answers are kept in
-// memory and in localStorage for an hour (the catalogue barely changes), and a
-// 429 is retried once after the wait the server asks for.
-const TTL_MS = 60 * 60 * 1000;
-const memory = new Map<string, Promise<unknown>>();
-
-function hashKey(s: string): string {
-  let h = 5381;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
-  return `atv.al.${(h >>> 0).toString(36)}`;
-}
-
-function fromDisk<T>(key: string): T | undefined {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return undefined;
-    const { at, data } = JSON.parse(raw) as { at: number; data: T };
-    return Date.now() - at < TTL_MS ? data : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function toDisk(key: string, data: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify({ at: Date.now(), data }));
-  } catch {
-    /* full or unavailable: memory cache still works */
-  }
-}
-
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // AniList allows 30 requests a minute (X-RateLimit-Limit). Requests are
@@ -191,24 +163,8 @@ async function post<T>(query: string, variables: Record<string, unknown>, retry 
   return body.data as T;
 }
 
-async function gql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
-  const key = hashKey(query + JSON.stringify(variables));
-  const hit = memory.get(key);
-  if (hit) return hit as Promise<T>;
-  const disk = fromDisk<T>(key);
-  if (disk !== undefined) {
-    const p = Promise.resolve(disk);
-    memory.set(key, p);
-    return p;
-  }
-  const p = post<T>(query, variables).then((data) => {
-    toDisk(key, data);
-    return data;
-  });
-  memory.set(key, p);
-  p.catch(() => memory.delete(key)); // don't cache failures
-  return p;
-}
+const gql = <T,>(query: string, variables: Record<string, unknown>): Promise<T> =>
+  cached(query + JSON.stringify(variables), () => post<T>(query, variables));
 
 export async function list(q: ListQuery): Promise<Media[]> {
   // unset filters are left out, not sent as null: AniList returns nothing for
@@ -239,12 +195,6 @@ export function currentSeason(d = new Date()): { season: string; seasonYear: num
   return { season, seasonYear: d.getFullYear() };
 }
 
-/** Episodes that can be watched: the aired ones for an ongoing series. */
-export function availableEpisodes(m: Media): number {
-  if (m.nextEpisode) return Math.max(m.nextEpisode - 1, 0);
-  return m.episodes ?? 0;
-}
-
 const FORMAT: Record<string, string> = {
   TV: "Serie", TV_SHORT: "Serie corta", MOVIE: "Película", OVA: "OVA", ONA: "ONA",
   SPECIAL: "Especial", MUSIC: "Música",
@@ -257,8 +207,11 @@ const GENRE_ES: Record<string, string> = {
   Mystery: "Misterio", Psychological: "Psicológico", Romance: "Romance",
   "Sci-Fi": "Ciencia ficción", "Slice of Life": "Recuentos de la vida", Sports: "Deportes",
   Supernatural: "Sobrenatural", Thriller: "Suspenso", Ecchi: "Ecchi", "Mahou Shoujo": "Mahou Shoujo",
+  Animation: "Animación", Biography: "Biografía", Crime: "Crimen", Documentary: "Documental",
+  Family: "Familiar", History: "Historia", Sport: "Deportes", War: "Bélica", Western: "Western",
+  "Reality-TV": "Telerrealidad", "Talk-Show": "Entrevistas", "Game-Show": "Concurso",
 };
-/** AniList genres are English: the Spanish name only in Spanish. */
+/** Genres come in English: the Spanish name only in Spanish. */
 export const genreLabel = (g: string) => (lang === "es" ? GENRE_ES[g] ?? g : g);
 export const GENRES = [
   "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Romance", "Sci-Fi",

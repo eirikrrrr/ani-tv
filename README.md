@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="src-tauri/icons/128x128@2x.png" width="72" alt="Anime TV logo"><br>
-  <b>A desktop anime player that shows your friends what you're watching.</b><br>
+  <b>A desktop player for anime, films and series that shows your friends what you're watching.</b><br>
   Browse the catalogue, pick an episode in <i>your</i> language, stream it in seconds —<br>
   and your Discord profile switches to the series cover: <i>“Watching … · Episode 5”</i>.
 </p>
@@ -75,9 +75,9 @@
 
 | Type | What it is | Notes |
 |---|---|---|
-| **Torznab** | The API that Prowlarr and Jackett expose for hundreds of sites | URL like `http://localhost:9696/1/api` + API key; anime category 5070 by default |
+| **Torznab** | The API that Prowlarr and Jackett expose for hundreds of sites | URL like `http://localhost:9696/1/api` + API key; categories follow what you search (anime 5070, films 2000, series 5000) unless you set your own |
 | **RSS** | Any torrent feed | `{query}` is replaced by the search; a per-source *default subtitle language* helps feeds that don't tag it |
-| **Stremio addon** | An HTTP service with a `manifest.json` | Streams are requested by Kitsu / IMDb / MAL / AniList id; packs come with the exact file to play |
+| **Stremio addon** | An HTTP service with a `manifest.json` | Anime is requested by Kitsu / IMDb / MAL / AniList id, films and series by IMDb id; packs come with the exact file to play |
 
 Addon **catalogues** (lists of addons in Stremio's `addonscollection.json` format) feed the
 store. Only the official Stremio catalogue is included; you can add others by URL.
@@ -129,6 +129,7 @@ store. Only the official Stremio catalogue is included; you can add others by UR
 - [x] **alpha.12** — download queue, offline viewing
 - [x] **alpha.13** — cast to smart TVs (DLNA)
 - [x] **alpha.14** — watch-together rooms on the local network
+- [x] Films and series besides anime (Cinemeta catalogue), also in *Random*
 - [ ] Chromecast and browser guests in rooms (ffmpeg) · rooms over the internet
 - [ ] AniList / MAL progress sync, new-episode notifications
 - [ ] Code-signed installers and auto-update · Linux & macOS builds

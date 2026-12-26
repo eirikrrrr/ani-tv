@@ -2,6 +2,7 @@
 // shown in the app while an episode plays on one.
 
 import { ArrowLeft, Cast as CastIcon, Loader2, MonitorPlay, Pause, Play, RefreshCw, RotateCcw, RotateCw, SkipForward, Square, Tv, Volume2, X } from "lucide-react";
+import { epLabel } from "../episodes";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as cast from "../cast";
@@ -150,7 +151,7 @@ export function CastScreen(props: {
             <CastIcon size={14} /> {t("Reproduciendo en {tv}", { tv: r.name })}
           </p>
           <h2 className="mt-1 line-clamp-2 text-[30px] leading-tight font-semibold">{props.media.title}</h2>
-          <p className="text-white/60">{t("Episodio {n}", { n: props.episode })}</p>
+          <p className="text-white/60">{epLabel(props.media.id, props.episode)}</p>
 
           {/* seek bar */}
           <div className="mt-8 w-full">

@@ -3,8 +3,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::addons::{Target, TitleId};
 use crate::release::{normalize, strip_season, Lang};
-use crate::sources::Release;
+use crate::scene;
+use crate::sources::{Kind, Release};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -60,14 +62,73 @@ pub struct Wanted {
     /// AniList id, for addons (they look series up by id, not by title)
     #[serde(default)]
     pub anilist_id: Option<u32>,
+    /// films and series that are not anime: IMDb id ("tt…"). `season` and
+    /// `episode` are then the ones IMDb uses
+    #[serde(default)]
+    pub imdb_id: Option<String>,
+    #[serde(default)]
+    pub year: Option<u32>,
     /// a film / single-episode entry
     #[serde(default)]
     pub movie: bool,
 }
 
 impl Wanted {
-    pub fn addon_target(&self) -> Option<crate::addons::Target> {
-        Some(crate::addons::Target { anilist_id: self.anilist_id?, episode: self.episode, movie: self.movie })
+    pub fn addon_target(&self) -> Option<Target> {
+        let id = match &self.imdb_id {
+            Some(i) => TitleId::Imdb(i.clone()),
+            None => TitleId::Anilist(self.anilist_id?),
+        };
+        Some(Target { id, season: self.season, episode: self.episode, movie: self.movie })
+    }
+
+    pub fn kind(&self) -> Kind {
+        match (&self.imdb_id, self.movie) {
+            (None, _) => Kind::Anime,
+            (Some(_), true) => Kind::Movie,
+            (Some(_), false) => Kind::Series,
+        }
+    }
+
+    /// What to ask the feeds. Anime: the titles. Films add the year; series
+    /// the episode, and the season for packs (a plain title would only bring
+    /// the latest episodes).
+    pub fn queries(&self) -> Vec<String> {
+        let Some(title) = self.titles.first().filter(|_| self.imdb_id.is_some()) else {
+            return self.titles.clone();
+        };
+        // indexers match words: punctuation only gets in the way
+        let title = title.replace(['\'', '’'], "").replace([':', ',', '!', '?', '"', '(', ')'], " ").split_whitespace().collect::<Vec<_>>().join(" ");
+        if self.movie {
+            return vec![self.year.map_or(title.clone(), |y| format!("{title} {y}"))];
+        }
+        let (s, e) = (self.season.unwrap_or(1), self.episode.unwrap_or(1));
+        vec![format!("{title} S{s:02}E{e:02}"), format!("{title} S{s:02}")]
+    }
+
+    /// Films and series: does this release hold what is wanted? Completes
+    /// the season/episodes read from its name.
+    fn accepts_scene(&self, r: &mut Release) -> bool {
+        let Some(m) = self.titles.iter().find_map(|t| scene::match_title(&r.title, t)) else { return false };
+        if self.movie {
+            // a season means a series of the same name
+            return m.span.is_none() && !matches!((m.year, self.year), (Some(a), Some(b)) if a.abs_diff(b) > 1);
+        }
+        let (season, episode) = (self.season.unwrap_or(1), self.episode.unwrap_or(1));
+        // another series of the same name; the year may also be the season's
+        if matches!((m.year, self.year), (Some(a), Some(b)) if a + 1 < b) {
+            return false;
+        }
+        let Some(span) = m.span else {
+            r.parsed.batch = true;
+            r.parsed.episode = None;
+            return m.complete;
+        };
+        r.parsed.season = Some(span.season);
+        r.parsed.episode = span.episodes.map(|(a, _)| a);
+        r.parsed.episode_end = span.episodes.filter(|(a, b)| b > a).map(|(_, b)| b);
+        r.parsed.batch = span.episodes.is_none_or(|(a, b)| b > a);
+        span.has(season, episode)
     }
 }
 
@@ -144,7 +205,13 @@ impl Wanted {
 }
 
 /// Keeps the releases of the wanted series/episode, best first.
-pub fn rank(releases: Vec<Release>, wanted: &Wanted, prefs: &Prefs) -> Vec<Ranked> {
+pub fn rank(mut releases: Vec<Release>, wanted: &Wanted, prefs: &Prefs) -> Vec<Ranked> {
+    if wanted.imdb_id.is_some() {
+        releases.retain_mut(|r| r.exact || wanted.accepts_scene(r));
+        for r in &mut releases {
+            r.exact = true; // already checked: skip the anime rules below
+        }
+    }
     let season = wanted.season();
     let mut out: Vec<Ranked> = releases
         .into_iter()
@@ -203,7 +270,7 @@ mod tests {
     }
 
     fn wanted(ep: Option<u32>) -> Wanted {
-        Wanted { titles: vec!["Sousou no Frieren".into(), "Frieren: Beyond Journey's End".into()], episode: ep, season: None, anilist_id: None, movie: false }
+        Wanted { titles: vec!["Sousou no Frieren".into(), "Frieren: Beyond Journey's End".into()], episode: ep, season: None, anilist_id: None, imdb_id: None, year: None, movie: false }
     }
 
     fn titles(r: &[Ranked]) -> Vec<&str> {
@@ -285,7 +352,7 @@ mod tests {
 
     #[test]
     fn sequels_match_by_season() {
-        let w = Wanted { titles: vec!["Sousou no Frieren 2nd Season".into()], episode: Some(5), season: None, anilist_id: None, movie: false };
+        let w = Wanted { titles: vec!["Sousou no Frieren 2nd Season".into()], episode: Some(5), season: None, anilist_id: None, imdb_id: None, year: None, movie: false };
         let rs = vec![
             rel("[A] Sousou no Frieren S2 - 05 [1080p] [ENG]", 100),
             rel("[B] Sousou no Frieren Season 1 - 05 [1080p] [ENG]", 100),
@@ -305,6 +372,45 @@ mod tests {
         r.exact = true;
         let out = rank(vec![r, rel("[A] Dungeon Meshi - 05 [ENG]", 900)], &wanted(Some(5)), &Prefs::default());
         assert_eq!(titles(&out), vec!["Episode 5 · 1080p · Sub Español"]);
+    }
+
+    fn imdb(title: &str, year: u32, ep: Option<(u32, u32)>) -> Wanted {
+        Wanted {
+            titles: vec![title.into()], season: ep.map(|x| x.0), episode: ep.map(|x| x.1),
+            anilist_id: None, imdb_id: Some("tt1".into()), year: Some(year), movie: ep.is_none(),
+        }
+    }
+
+    #[test]
+    fn series_by_season_and_episode() {
+        let w = imdb("Some Show", 2010, Some((2, 5)));
+        assert_eq!(w.queries(), vec!["Some Show S02E05", "Some Show S02"]);
+        let rs = vec![
+            rel("Some.Show.S02E05.1080p.WEB", 100),
+            rel("Some.Show.S01E05.1080p.WEB", 900),
+            rel("Some.Show.S02.1080p.WEB", 100),
+            rel("Some.Show.S01-S03.1080p.WEB", 90),
+            rel("Some.Show.S03.1080p.WEB", 900),
+            rel("Some.Show.Stories.S02E05.1080p", 900),
+            rel("Some.Show.1985.S02E05.1080p", 900),
+        ];
+        let out = rank(rs.clone(), &w, &Prefs::default());
+        assert_eq!(titles(&out), vec!["Some.Show.S02E05.1080p.WEB", "Some.Show.S02.1080p.WEB", "Some.Show.S01-S03.1080p.WEB"]);
+        assert!(!out[0].release.parsed.batch && out[1].release.parsed.batch);
+        assert_eq!(rank(rs, &w, &Prefs { batches: false, ..Prefs::default() }).len(), 1);
+    }
+
+    #[test]
+    fn films_by_year() {
+        let w = imdb("Example: The Film", 1999, None);
+        assert_eq!(w.queries(), vec!["Example The Film 1999"]);
+        let rs = vec![
+            rel("Example.The.Film.1999.1080p.BluRay", 10),
+            rel("Example.The.Film.2021.1080p.BluRay", 900),
+            rel("Example.The.Film.Returns.2000.1080p", 900),
+            rel("Example.The.Film.S01E01.1080p", 900),
+        ];
+        assert_eq!(titles(&rank(rs, &w, &Prefs::default())), vec!["Example.The.Film.1999.1080p.BluRay"]);
     }
 
     #[test]

@@ -3,6 +3,7 @@
 //!
 //! - `discord`: Rich Presence ("Watching <series>").
 //! - `release`: release-name parsing (episode, resolution, languages).
+//! - `scene`: release names of films and non-anime series (year, season, languages).
 //! - `sources`: user-configured sources (Torznab, RSS, Stremio addons) → normalized releases.
 //! - `addons`: the Stremio addon protocol (manifests, streams, id mapping).
 //! - `torrent`: torrent streaming (librqbit) served on a local URL for the player.
@@ -16,5 +17,6 @@ pub mod dlna;
 pub mod rank;
 pub mod release;
 pub mod room;
+pub mod scene;
 pub mod sources;
 pub mod torrent;

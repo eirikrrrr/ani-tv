@@ -2,11 +2,12 @@
 // user's language/resolution preferences.
 
 import { AlertTriangle, Captions, Copy, HardDriveDownload, History, Play, Rss, RotateCcw, Sprout, Volume2, X } from "lucide-react";
+import { epLabel, kindOf } from "../episodes";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as resume from "../resume";
 import { inTauri } from "../discord";
 import {
-  formatSize, langShort, search, type Prefs, type Ranked, type SearchResult, type Source,
+  formatSize, langShort, search, wantedFor, type Prefs, type Ranked, type SearchResult, type Source,
 } from "../sources";
 import type { Saved } from "../store";
 import { t, tErr, tn } from "../i18n";
@@ -42,12 +43,12 @@ function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy:
           {r.languageMatch === 0 && <Badge strong>{t("Tu idioma")}</Badge>}
           {p.resolution && <Badge>{p.resolution === 2160 ? "4K" : `${p.resolution}p`}</Badge>}
           <Badge title="Audio">
-            <Volume2 size={12} /> {p.audio.map(langShort).join("·")}
+            <Volume2 size={12} /> {p.audio.map(langShort).join("·") || "?"}
           </Badge>
           <Badge title={t("Subtítulos")}>
             <Captions size={12} /> {subs}
           </Badge>
-          {p.batch && <Badge title={t("Pack de varios episodios")}>Pack {p.episode && p.episodeEnd ? `${p.episode}-${p.episodeEnd}` : ""}</Badge>}
+          {p.batch && <Badge title={t("Pack de varios episodios")}>Pack {p.episode && p.episodeEnd ? `${p.episode}-${p.episodeEnd}` : p.season ? t("T{n}", { n: p.season }) : ""}</Badge>}
           {p.codec && <Badge>{p.codec}</Badge>}
         </div>
         <p className="mt-1.5 truncate text-[14px]" title={r.title}>
@@ -128,11 +129,7 @@ export function Picker(props: {
     if (enabled.length === 0 || !inTauri) return;
     setRes(null);
     setError(null);
-    const titles = [media.romaji, media.title].filter((t, i, a): t is string => !!t && a.indexOf(t) === i);
-    const isMovie = media.format === "MOVIE" || media.episodes === 1;
-    search(enabled, { titles, episode: isMovie ? null : episode, season: null, anilistId: media.id, movie: isMovie }, props.prefs).then(setRes, (e: Error) =>
-      setError(e.message),
-    );
+    search(enabled, wantedFor(media, episode), props.prefs).then(setRes, (e: Error) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [media.id, episode]);
 
@@ -195,8 +192,8 @@ export function Picker(props: {
         ))}
         {res.results.length === 0 ? (
           <p className="px-4 py-8 text-center text-muted">
-            {t("Ninguna fuente tiene este episodio")}
-            {res.total ? ` ${t("({total} resultados de la serie, ninguno del episodio {n})", { total: res.total, n: episode })}` : ""}.
+            {kindOf(media.id) === "movie" ? t("Ninguna fuente tiene esta película") : t("Ninguna fuente tiene este episodio")}
+            {res.total ? ` ${t("({total} resultados, ninguno coincide)", { total: res.total })}` : ""}.
           </p>
         ) : (
           res.results.map((r, i) => (
@@ -223,7 +220,7 @@ export function Picker(props: {
         <header className="flex items-center gap-4 border-b border-line p-4 pl-5">
           <img src={media.cover} alt="" className="h-14 w-10 rounded-lg object-cover" />
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium tracking-wide text-accent uppercase">{t("Episodio {n}", { n: episode })}</p>
+            <p className="text-[13px] font-medium tracking-wide text-accent uppercase">{epLabel(media.id, episode)}</p>
             <h2 className="truncate text-[18px] font-medium">{media.title}</h2>
           </div>
           <button onClick={props.onClose} title={t("Cerrar")} className="grid size-10 place-items-center rounded-full hover:bg-panel-2">

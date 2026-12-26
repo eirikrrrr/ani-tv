@@ -5,6 +5,7 @@
 import {
   Check, GripVertical, ListPlus, ListVideo, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, Shuffle, SkipForward, Trash2, X, HardDriveDownload,
 } from "lucide-react";
+import { epLabel } from "../episodes";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { locale, t, tn } from "../i18n";
@@ -260,7 +261,7 @@ export function PlaylistView(props: {
                     <GripVertical size={14} className="-ml-2 shrink-0 cursor-grab text-muted opacity-0 group-hover:opacity-100" />
                     <img src={it.media.cover} alt="" className="h-12 w-9 shrink-0 rounded-md object-cover" />
                     <span className="min-w-0">
-                      <span className={`block truncate text-[15px] ${seen ? "text-muted" : ""}`}>{t("Episodio {n}", { n: it.episode })}</span>
+                      <span className={`block truncate text-[15px] ${seen ? "text-muted" : ""}`}>{epLabel(it.media.id, it.episode)}</span>
                       <button onClick={() => props.onOpenSeries(it.media.id)} className="block truncate text-[13px] text-muted hover:text-text hover:underline">
                         {it.media.title}
                       </button>
@@ -356,7 +357,7 @@ function QueueRow(props: { media: Saved; episode: number; active?: boolean; onPl
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-[14.5px] ${props.active ? "font-medium text-accent" : ""}`}>{props.media.title}</span>
-        <span className="text-[13px] text-muted">{t("Episodio {n}", { n: props.episode })}</span>
+        <span className="text-[13px] text-muted">{epLabel(props.media.id, props.episode)}</span>
       </span>
       {props.active && (
         <span className="eq mr-1" aria-hidden>

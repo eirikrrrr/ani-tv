@@ -10,7 +10,7 @@ mod room;
 use anime_tv_core::discord::{Discord, Idle, Presence};
 use anime_tv_core::rank::{rank, Prefs, Ranked, Wanted};
 use anime_tv_core::addons::{self, CatalogEntry, Manifest, StreamSupport};
-use anime_tv_core::sources::{search_all, search_source, Source, SourceError, SourceKind};
+use anime_tv_core::sources::{search_all, Kind, search_source, Source, SourceError, SourceKind};
 use serde::Serialize;
 use tauri::{Manager, RunEvent, State};
 
@@ -82,7 +82,7 @@ struct SearchResult {
 /// releases, best first by the user's preferences.
 #[tauri::command]
 async fn sources_search(sources: Vec<Source>, wanted: Wanted, prefs: Prefs) -> Result<SearchResult, String> {
-    let out = search_all(&sources, &wanted.titles, wanted.addon_target()).await;
+    let out = search_all(&sources, &wanted.queries(), wanted.kind(), wanted.addon_target()).await;
     let total = out.releases.len();
     Ok(SearchResult { results: rank(out.releases, &wanted, &prefs), errors: out.errors, total })
 }
@@ -96,7 +96,7 @@ async fn source_test(source: Source) -> Result<String, String> {
             let (_, m) = addons::fetch_manifest(url).await.map_err(|e| e.to_string())?;
             Ok(format!("Funciona: {} {}", m.name, m.version))
         }
-        _ => search_source(&source, "")
+        _ => search_source(&source, "", Kind::Series)
             .await
             .map(|r| format!("Funciona: {} resultados recientes", r.len()))
             .map_err(|e| e.to_string()),

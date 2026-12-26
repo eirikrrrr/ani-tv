@@ -1,5 +1,5 @@
 // "Aleatorio": an arcade screen inside the app. Choose how many cards (1–5)
-// and some filters, press GENERAR and the cards flip to reveal random series;
+// and some filters, press COMENZAR and the cards flip to reveal random titles;
 // their names land like a slot machine and the effects depend on how
 // special each pick is (random.ts). Below: a pixel night city with the time.
 // Pixel-art effects: PVFX Foundry (CC0). Fighters at the bottom: to come.
@@ -8,7 +8,9 @@ import "@fontsource/dotgothic16/400.css";
 import { Check, ChevronDown, Dices, Info, ListPlus, Play, RotateCcw, Star } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { formatLabel, genreLabel, GENRES, list, type Media, type RandomFilters } from "../anilist";
+import { formatLabel, genreLabel, type Media, type RandomFilters } from "../anilist";
+import { browse, genresOf, SECTIONS, type Section } from "../catalog";
+import { kindOf } from "../episodes";
 import { DEFAULT_FILTERS, history, rarityOf, RARITY_LABEL, remember, roll, type Pull, type Rarity } from "../random";
 import { useStored } from "../store";
 import { Fx, preloadFx } from "./Fx";
@@ -17,7 +19,9 @@ import { Reel } from "./Reel";
 import { t, tErr } from "../i18n";
 
 type Phase = "idle" | "rolling" | "reveal" | "result" | "empty" | "error";
-type Saved = Omit<RandomFilters, "exclude"> & { unseen: boolean; count: number };
+type Saved = Omit<RandomFilters, "exclude"> & { unseen: boolean; count: number; section: Section };
+/** The first line of the title, over "ALEATORIO". */
+const HEADING: Record<Section, string> = { all: t("TODO"), movie: t("CINE"), series: t("SERIES"), anime: "ANIME" };
 
 const DECADES = [1980, 1990, 2000, 2010, 2020];
 const FORMATS: [string, string[]][] = [
@@ -26,7 +30,15 @@ const FORMATS: [string, string[]][] = [
   [t("OVA / ONA"), ["OVA", "ONA", "SPECIAL"]],
 ];
 const SCORES = [60, 70, 80];
-const NO_FILTERS: Saved = { ...DEFAULT_FILTERS, unseen: false, finished: false, count: 5 };
+const NO_FILTERS: Saved = { ...DEFAULT_FILTERS, unseen: false, finished: false, count: 5, section: "anime" };
+/** The filters that make sense for a section (the others are dropped). */
+const filtersFor = (f: Saved, section: Section): Saved => ({
+  ...f,
+  section,
+  genres: f.genres.filter((g) => genresOf(section).includes(g)),
+  formats: section === "anime" ? f.formats : [],
+  ...(section === "movie" ? { length: null, airing: false, finished: false } : {}),
+});
 /** Arcade texts (DotGothic16 has accents, Ñ and ¡¿, and Japanese). */
 const px = (s: string) => s;
 /** Up to `n` characters, cut at a word when possible, with "…". */
@@ -94,11 +106,15 @@ export function RandomView(props: {
   // real names for the reels while they spin
   const [names, setNames] = useState<string[]>(() => history().map((p) => short(p.title.toUpperCase(), 34)));
   useEffect(() => {
-    list({ sort: ["POPULARITY_DESC"], perPage: 50 }).then(
-      (ms) => setNames((cur) => [...new Set([...ms.map((m) => short(m.title.toUpperCase(), 34)), ...cur])]),
+    let stale = false;
+    browse(f.section, "popular", 50).then(
+      (ms) => !stale && setNames(ms.map((m) => short(m.title.toUpperCase(), 34))),
       () => {},
     );
-  }, []);
+    return () => {
+      stale = true;
+    };
+  }, [f.section]);
   // a few rolls a minute (AniList answers 30 requests a minute); past that
   // the button shows a padlock and the time until the next roll
   const [lockedFor, setLockedFor] = useState(() => lockLeft());
@@ -138,7 +154,7 @@ export function RandomView(props: {
     const filters: RandomFilters = { ...f, exclude: f.unseen ? props.seenIds : [] };
     const t0 = Date.now();
     const id = ++rollId.current;
-    roll(filters, count).then(
+    roll(f.section, filters, count).then(
       (ms) => {
         if (id !== rollId.current) return;
         later(Math.max(0, 1700 - (Date.now() - t0)), () => {
@@ -187,14 +203,28 @@ export function RandomView(props: {
         <header className="relative z-10 flex flex-wrap items-start gap-5 p-6 pb-2">
           <div className="min-w-[260px] flex-1">
             <h1 className="font-pixel leading-[1.05]">
-              <span className="block text-[48px] text-[#f1ecff] drop-shadow-[3px_3px_0_#000]">ANIME</span>
+              <span className="block text-[48px] text-[#f1ecff] drop-shadow-[3px_3px_0_#000]">{px(HEADING[f.section])}</span>
               <span className="arcade2-title block text-[48px]">
                 <Reel key={titleSpin} text={px(t("ALEATORIO"))} delay={titleSpin ? 900 : 200} stagger={70} />
               </span>
             </h1>
             <p className="font-pixel mt-3 flex items-center gap-2 text-[16px] leading-4 tracking-wider text-[#b9b0e8]">
-              {px(t("PULSA Y DESCUBRE TU PRÓXIMO ANIME"))} <span className="text-[#e5162a]">◆</span>
+              {px(t("PULSA Y DESCUBRE QUÉ VER"))} <span className="text-[#e5162a]">◆</span>
             </p>
+            <div className="mt-4 flex flex-wrap gap-2" role="radiogroup" aria-label={t("Qué buscar")}>
+              {SECTIONS.map((s) => (
+                <button
+                  key={s.id}
+                  role="radio"
+                  aria-checked={f.section === s.id}
+                  disabled={busy}
+                  onClick={() => setStored(filtersFor(f, s.id))}
+                  className={`count-btn kind-btn font-pixel ${f.section === s.id ? "count-on" : ""}`}
+                >
+                  {px(s.label.toUpperCase())}
+                </button>
+              ))}
+            </div>
             <p className="font-pixel mt-3 flex gap-4 text-[16px] text-white/60">
               <span>
                 {px(t("TIRADAS"))} <b className="text-[#7cf7ff]">{pulls.length}</b>
@@ -216,7 +246,7 @@ export function RandomView(props: {
             </div>
           </div>
 
-          <Filters f={f} set={set} disabled={busy} onClear={() => setStored({ ...NO_FILTERS, count: f.count })} />
+          <Filters f={f} set={set} disabled={busy} onClear={() => setStored({ ...NO_FILTERS, count: f.count, section: f.section })} />
         </header>
 
         {/* ---- the cards ---- */}
@@ -286,7 +316,7 @@ export function RandomView(props: {
             </p>
             <h2 className="mt-2 text-[24px] leading-tight font-semibold">{current.title}</h2>
             <p className="mt-1 text-[14.5px] text-muted">
-              {[current.year, formatLabel(current.format), current.episodes ? t("{n} episodios", { n: current.episodes }) : null].filter(Boolean).join(" · ")}
+              {[current.year, formatLabel(current.format), current.episodes && kindOf(current.id) !== "movie" ? t("{n} episodios", { n: current.episodes }) : null].filter(Boolean).join(" · ")}
               {current.score != null && (
                 <span className="ml-2 inline-flex items-center gap-1">
                   <Star size={13} className="text-amber-400" fill="currentColor" /> {(current.score / 10).toFixed(1)}
@@ -369,9 +399,10 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
       clear: () => set({ formats: [], length: null, minScore: null, unseen: false }),
     },
   ];
+  const shown = f.section === "movie" ? rows.filter((r) => r.id !== "status") : rows;
   return (
     <div className="dash-panel flex w-[330px] max-w-full flex-col gap-1 p-3">
-      {rows.map((r) => (
+      {shown.map((r) => (
         <div key={r.id} className="flex items-center gap-2">
           <button
             disabled={props.disabled}
@@ -399,7 +430,7 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
       {open && at && (
         <Popover at={at} onClose={() => setOpen(null)}>
           {open === "genre" &&
-            GENRES.map((g) => (
+            genresOf(f.section).map((g) => (
               <Opt key={g} on={f.genres.includes(g)} onClick={() => set({ genres: f.genres.includes(g) ? f.genres.filter((x) => x !== g) : [...f.genres, g] })}>
                 {genreLabel(g)}
               </Opt>
@@ -422,8 +453,8 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
           )}
           {open === "more" && (
             <>
-              <p className="font-pixel px-3 pt-2 pb-1 text-[16px] text-[#7cf7ff]">{px(t("FORMATO"))}</p>
-              {FORMATS.map(([label, list]) => {
+              {f.section === "anime" && <p className="font-pixel px-3 pt-2 pb-1 text-[16px] text-[#7cf7ff]">{px(t("FORMATO"))}</p>}
+              {f.section === "anime" && FORMATS.map(([label, list]) => {
                 const on = list.every((x) => f.formats.includes(x));
                 return (
                   <Opt key={label} on={on} onClick={() => set({ formats: on ? f.formats.filter((x) => !list.includes(x)) : [...f.formats, ...list] })}>
@@ -431,6 +462,8 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
                   </Opt>
                 );
               })}
+              {f.section !== "movie" && (
+              <>
               <p className="font-pixel px-3 pt-3 pb-1 text-[16px] text-[#7cf7ff]">{px(t("DURACIÓN"))}</p>
               <Opt on={f.length === "short"} onClick={() => set({ length: f.length === "short" ? null : "short" })}>
                 {t("Corta (≤13)")}
@@ -438,6 +471,8 @@ function Filters(props: { f: Saved; set: (p: Partial<Saved>) => void; disabled: 
               <Opt on={f.length === "long"} onClick={() => set({ length: f.length === "long" ? null : "long" })}>
                 {t("Larga (25+)")}
               </Opt>
+              </>
+              )}
               <p className="font-pixel px-3 pt-3 pb-1 text-[16px] text-[#7cf7ff]">{px(t("NOTA MÍNIMA"))}</p>
               {SCORES.map((sc) => (
                 <Opt key={sc} on={f.minScore === sc} onClick={() => set({ minScore: f.minScore === sc ? null : sc })}>
@@ -496,7 +531,7 @@ function Card(props: { media: Media | null; rarity: Rarity; open: boolean; selec
       className={`rcard relative h-[240px] w-[160px] shrink-0 ${props.selected ? "rcard-selected" : ""} ${props.rolling ? "rcard-rolling" : ""}`}
       style={{ "--i": props.index } as CSSProperties}
     >
-      {props.rolling && <Fx name="power-up-aura" scale={3} className="absolute top-[calc(100%-98px)] left-1/2 z-10 -translate-x-1/2 opacity-90" delay={props.index * 90} />}
+      {props.rolling && <Fx name="power-up-aura" scale={3} className="absolute top-[calc(100%-138px)] left-1/2 z-10 -translate-x-1/2 opacity-90" delay={props.index * 90} />}
       {props.open && rarity === 5 && (
         <>
           <Fx name="divine-beam" scale={4} className="absolute bottom-1/3 left-1/2 z-20 -translate-x-1/2" />

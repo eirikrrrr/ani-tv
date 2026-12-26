@@ -1,8 +1,10 @@
-// "Aleatorio": a random series from AniList with the user's filters, shown
+// "Aleatorio": random titles (anime, films, series) with the user's filters, shown
 // like a game draw. There is nothing to spend and no limit: the rarity is
 // only a label for how special the pick is.
 
 import { randomMedia, type Media, type RandomFilters } from "./anilist";
+import { randomMix, type Section } from "./catalog";
+import { kindOf } from "./episodes";
 import { t } from "./i18n";
 
 export type Rarity = 3 | 4 | 5;
@@ -14,6 +16,8 @@ export type Rarity = 3 | 4 | 5;
 export function rarityOf(m: Media): Rarity {
   const score = m.score ?? 0;
   const pop = m.popularity ?? Infinity;
+  // IMDb scores run lower than AniList's and come without popularity
+  if (kindOf(m.id) !== "anime") return score >= 83 ? 5 : score >= 75 ? 4 : 3;
   if ((score >= 78 && pop < 40_000) || score >= 87) return 5;
   if (score >= 75) return 4;
   return 3;
@@ -59,5 +63,6 @@ export function remember(ms: Media[]) {
   }
 }
 
-/** `n` different series (fewer when the filters leave fewer). */
-export const roll = (f: RandomFilters, n: number): Promise<Media[]> => randomMedia(f, n);
+/** `n` different titles (fewer when the filters leave fewer). */
+export const roll = (section: Section, f: RandomFilters, n: number): Promise<Media[]> =>
+  section === "anime" ? randomMedia(f, n) : randomMix(section, f, n);

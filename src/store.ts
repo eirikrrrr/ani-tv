@@ -36,11 +36,14 @@ export type Saved = Pick<Media, "id" | "title" | "cover" | "banner" | "episodes"
   romaji?: string;
   /** cover colour (AniList), for playlist headers; missing in old saves */
   color?: string | null;
+  /** series that are not anime: [season, episodes aired] */
+  seasons?: [number, number][];
 };
 
 export const toSaved = (m: Media): Saved => ({
   id: m.id, title: m.title, romaji: m.romaji, cover: m.cover, banner: m.banner,
   episodes: m.episodes, siteUrl: m.siteUrl, year: m.year, format: m.format, color: m.color,
+  ...(m.seasons ? { seasons: m.seasons } : {}),
 });
 
 export type Progress = Saved & { episode: number; updatedAt: number };

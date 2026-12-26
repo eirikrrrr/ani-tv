@@ -156,7 +156,7 @@ export function useOffline(
         }
         const sources = sourcesOf(rel);
         if (sources.length === 0) throw new Error(t("Este resultado no tiene enlace descargable"));
-        const o = await player.open(sources, rel.fileIdx, x.episode, cfg.current);
+        const o = await player.open(sources, rel.fileIdx, x.media.id, x.episode, cfg.current);
         if (o.direct) throw new Error(t("Este resultado es un vídeo en línea: no se puede descargar"));
         // removed or paused while it was opening
         const now = itemsRef.current.find((y) => y.id === x.id);

@@ -1,6 +1,8 @@
 import { Heart, SearchX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { availableEpisodes, currentSeason, genreLabel, GENRES, list, type ListQuery, type Media } from "./anilist";
+import { genreLabel, type Media } from "./anilist";
+import { browse, byId, categoriesOf, explore, genresOf, SECTIONS, type Section } from "./catalog";
+import { allEpisodes, epLabel, firstEpisode, kindOf, nextEpisode, splitEpisode } from "./episodes";
 import { Dock, Sidebar, TopBar, type ViewKind } from "./components/Chrome";
 import { Details, Empty, Hero, NowWatching, PosterGrid, Reveal, SectionTitle, WideRow, type Now } from "./components/Media";
 import { AddonsView } from "./components/Addons";
@@ -22,21 +24,13 @@ import { DEFAULT_CATALOGS, DEFAULT_PREFS, type Catalog, type Prefs, type Ranked,
 import { DEFAULT_LOOK, DEFAULT_PLAYBACK, toSaved, useStored, type DiscordSettings, type Look, type Playback, type Progress, type Saved, type Theme } from "./store";
 import * as resume from "./resume";
 import { offlineRanked, toOfflineRelease, useOffline } from "./offline";
-import { search as searchSources } from "./sources";
+import { search as searchSources, wantedFor } from "./sources";
 import { useRoom, type HostSync, type RoomPlay } from "./rooms";
 import { RoomView } from "./components/RoomView";
 import { RandomView } from "./components/RandomView";
 import type { Rarity } from "./random";
 import { emitTo, listen } from "@tauri-apps/api/event";
-import { t } from "./i18n";
-
-const CATEGORIES: { id: string; label: string; badge: string; q: ListQuery }[] = [
-  { id: "trending", label: t("Tendencias"), badge: t("Tendencia ahora"), q: { sort: ["TRENDING_DESC", "POPULARITY_DESC"] } },
-  { id: "season", label: t("Temporada"), badge: t("Esta temporada"), q: { ...currentSeason(), sort: ["POPULARITY_DESC"] } },
-  { id: "popular", label: t("Populares"), badge: t("Lo más popular"), q: { sort: ["POPULARITY_DESC"] } },
-  { id: "top", label: t("Mejor valoradas"), badge: t("Mejor valorada"), q: { sort: ["SCORE_DESC"] } },
-  { id: "movies", label: t("Películas"), badge: t("Película destacada"), q: { format: "MOVIE", sort: ["TRENDING_DESC", "POPULARITY_DESC"] } },
-];
+import { t, tErr } from "./i18n";
 
 type View = { kind: ViewKind; id?: number; pid?: string };
 
@@ -47,9 +41,29 @@ const DEMO = params.get("demo")
   ? { count: Number(params.get("n")) || 1, rarity: (["3", "4", "5"].includes(params.get("demo")!) ? Number(params.get("demo")) : null) as Rarity | null }
   : null;
 
+/** All / films / series / anime: what the home page and Explore show. */
+function SectionTabs(props: { value: Section; onChange: (s: Section) => void }) {
+  return (
+    <div className="mb-4 flex w-fit max-w-full gap-1 rounded-full bg-panel p-1 shadow-soft" role="tablist">
+      {SECTIONS.map((s) => (
+        <button
+          key={s.id}
+          role="tab"
+          aria-selected={props.value === s.id}
+          onClick={() => props.onChange(s.id)}
+          className={`h-10 rounded-full px-5 text-[15px] transition-colors max-sm:px-3.5 ${props.value === s.id ? "bg-accent font-medium text-white" : "hover:bg-panel-2"}`}
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function App() {
   const [theme, setTheme] = useStored<Theme>("theme", "dark");
-  const [category, setCategory] = useStored("category", "trending");
+  const [section, setSection] = useStored<Section>("section", "all");
+  const [category, setCategory] = useStored("category", "popular");
   const [favorites, setFavorites] = useStored<Saved[]>("favorites", []);
   const [progress, setProgress] = useStored<Progress[]>("progress", []);
   const [dsettings, setDsettings] = useStored<DiscordSettings>("discord", { enabled: true, clientId: "" });
@@ -72,9 +86,7 @@ export default function App() {
     async (m: Saved, episode: number) => {
       const enabled = sources.filter((x) => x.enabled);
       if (enabled.length === 0) return null;
-      const titles = [m.romaji, m.title].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
-      const isMovie = m.format === "MOVIE" || m.episodes === 1;
-      const res = await searchSources(enabled, { titles, episode: isMovie ? null : episode, season: null, anilistId: m.id, movie: isMovie }, prefs);
+      const res = await searchSources(enabled, wantedFor(m, episode), prefs);
       const best = resume.bestFor(res.results.filter((r) => r.magnet || r.torrentUrl), resume.releasePickOf(m.id));
       return best ? toOfflineRelease(best) : null;
     },
@@ -100,27 +112,45 @@ export default function App() {
   }, [look.effects]);
 
   // ---- catalogue --------------------------------------------------------
-  const cat = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[0];
+  const categories = categoriesOf(section);
+  const cat = categories.find((c) => c.id === category) ?? categories[0];
   const [items, setItems] = useState<Media[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   useEffect(() => {
+    let stale = false;
     setItems([]);
     setLoadError(null);
-    list({ ...cat.q, perPage: 30 }).then(setItems, (e: Error) => setLoadError(e.message));
-  }, [cat]);
+    browse(section, cat.id, section === "all" ? 45 : 30).then(
+      (ms) => !stale && setItems(ms),
+      (e: Error) => !stale && setLoadError(tErr(e.message)),
+    );
+    return () => {
+      stale = true;
+    };
+  }, [section, cat.id]);
   const heroItems = useMemo(() => items.filter((m) => m.banner).slice(0, 6), [items]);
   const rest = useMemo(() => items.filter((m) => !heroItems.includes(m)), [items, heroItems]);
 
+  // Cinemeta cannot search inside a genre: the filter is only for browsing
+  // there, and a genre one catalogue lacks does not follow to it
+  const genreFilter = section === "anime" || !query.trim();
+  const shownGenre = genreFilter && genre && genresOf(section).includes(genre) ? genre : null;
   const [results, setResults] = useState<Media[] | null>(null);
   useEffect(() => {
     if (view.kind !== "explore") return;
+    let stale = false;
     setResults(null);
-    const t = setTimeout(() => {
-      list({ search: query.trim() || undefined, genre: genre ?? undefined, sort: query.trim() ? ["SEARCH_MATCH"] : ["POPULARITY_DESC"], perPage: 36 })
-        .then(setResults, () => setResults([]));
+    const timer = setTimeout(() => {
+      explore(section, query.trim(), shownGenre, 48).then(
+        (ms) => !stale && setResults(ms),
+        () => !stale && setResults([]),
+      );
     }, query ? 350 : 0);
-    return () => clearTimeout(t);
-  }, [view.kind, query, genre]);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [view.kind, query, shownGenre, section]);
 
   // ---- navigation -------------------------------------------------------
   const go = useCallback((v: View) => {
@@ -190,16 +220,16 @@ export default function App() {
     discord
       .setPresence({
         title: now.media.title,
-        episode: now.episode,
-        totalEpisodes: now.media.episodes ?? undefined,
+        episode: kindOf(now.media.id) === "movie" ? undefined : splitEpisode(now.media.id, now.episode).n,
+        totalEpisodes: kindOf(now.media.id) === "anime" ? now.media.episodes ?? undefined : undefined,
         coverUrl: now.media.cover,
         infoUrl: now.media.siteUrl,
         startedAt: now.startedAt,
         logoUrl: discord.LOGO_URL,
-        episodeText: now.media.episodes
+        episodeText: now.media.episodes && kindOf(now.media.id) === "anime"
           ? t("Episodio {n} de {total}", { n: now.episode, total: now.media.episodes })
-          : t("Episodio {n}", { n: now.episode }),
-        buttonText: t("Ver la serie"),
+          : epLabel(now.media.id, now.episode),
+        buttonText: kindOf(now.media.id) === "movie" ? t("Ver la película") : t("Ver la serie"),
       })
       .catch(fail);
   }, [now, dstatus, dsettings.enabled]);
@@ -207,28 +237,36 @@ export default function App() {
   // ---- watching ---------------------------------------------------------
   const watch = (m: Media | Saved, episode?: number) => {
     const s: Saved = "description" in m ? toSaved(m) : m;
-    const ep = episode ?? progressOf(m.id)?.episode ?? 1;
+    const ep = episode ?? progressOf(m.id)?.episode ?? firstEpisode(s);
     setNow({ media: s, episode: ep, startedAt: Date.now() });
     setProgress((ps) => [{ ...s, episode: ep, updatedAt: Date.now() }, ...ps.filter((p) => p.id !== s.id)].slice(0, 30));
   };
 
   // every "watch" goes through the release picker for that episode
   // (`auto`: it picks the release on its own, for the next episode)
-  const choose = (m: Media | Saved, episode?: number, start?: number | null, auto = false) => {
-    const s: Saved = "description" in m ? toSaved(m) : m;
-    const ep = episode ?? progressOf(m.id)?.episode ?? 1;
+  const chooseId = useRef(0);
+  const choose = async (m: Media | Saved, episode?: number, start?: number | null, auto = false) => {
+    const call = ++chooseId.current;
+    let s: Saved = "description" in m ? toSaved(m) : m;
+    const known = episode ?? progressOf(m.id)?.episode;
     // downloaded: straight from disk, no search, works without internet
-    const local = offline.ready(s.id, ep);
-    if (local) {
-      setSession({ target: { media: s, episode: ep, start: start ?? null }, release: offlineRanked(local), key: Date.now() });
+    const local = known != null ? offline.ready(s.id, known) : null;
+    if (known != null && local) {
+      setSession({ target: { media: s, episode: known, start: start ?? null }, release: offlineRanked(local), key: Date.now() });
       return;
     }
-    setPick({ media: s, episode: ep, start: start ?? null, auto });
+    // the seasons: missing in search results, out of date in saved series
+    if (kindOf(s.id) === "series") {
+      const fresh = await Promise.race([byId(s.id).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 6000))]);
+      if (call !== chooseId.current) return;
+      if (fresh) s = toSaved(fresh);
+    }
+    setPick({ media: s, episode: known ?? firstEpisode(s), start: start ?? null, auto });
   };
   const download = (eps: { media: Saved; episode: number }[]) => offline.add(eps);
   /** passed ~90%: the series continues at the next episode */
   const markWatched = (m: Saved, episode: number) => {
-    const next = !m.episodes || episode < m.episodes ? episode + 1 : episode;
+    const next = nextEpisode(m, episode) ?? episode;
     setProgress((ps) => {
       const cur = ps.find((p) => p.id === m.id);
       if (cur && cur.episode > next) return ps;
@@ -390,7 +428,10 @@ export default function App() {
   let content: ReactNode;
   switch (view.kind) {
     case "home":
-      content = loadError ? (
+      content = (
+        <>
+        <SectionTabs value={section} onChange={setSection} />
+        {loadError ? (
         <Empty title={t("No se pudo cargar el catálogo")} text={t("{error}. Revisa tu conexión a internet.", { error: loadError })} />
       ) : (
         <>
@@ -411,27 +452,32 @@ export default function App() {
             <PosterGrid items={rest.slice(9)} onOpen={openDetail} loading={items.length === 0} />
           </Reveal>
         </>
+        )}
+        </>
       );
       break;
     case "explore":
       content = (
         <div className="fade-in">
           <h1 className="text-[26px] font-medium">{query.trim() ? t("Resultados para «{q}»", { q: query.trim() }) : t("Explorar")}</h1>
-          <div className="no-scrollbar mt-4 mb-6 flex gap-2 overflow-x-auto">
-            {[null, ...GENRES].map((g) => (
+          <div className="mt-4">
+            <SectionTabs value={section} onChange={setSection} />
+          </div>
+          <div className={`no-scrollbar mb-6 flex gap-2 overflow-x-auto ${genreFilter ? "" : "hidden"}`}>
+            {[null, ...genresOf(section)].map((g) => (
               <button
                 key={g ?? "all"}
                 onClick={() => setGenre(g)}
                 className={`h-10 shrink-0 rounded-full px-4 text-[14.5px] ${
-                  genre === g ? "bg-accent text-white" : "bg-panel hover:bg-panel-2"
+                  shownGenre === g ? "bg-accent text-white" : "bg-panel hover:bg-panel-2"
                 }`}
               >
-                {g ? genreLabel(g) : t("Todos")}
+                {g ? genreLabel(g) : t("Todos los géneros")}
               </button>
             ))}
           </div>
           {results && results.length === 0 ? (
-            <Empty icon={<SearchX size={24} />} title={t("Sin resultados")} text={t("Prueba con otro nombre (en inglés o en romaji) o quita el filtro de género.")} />
+            <Empty icon={<SearchX size={24} />} title={t("Sin resultados")} text={t("Prueba con el título original o en inglés, en otra sección o sin filtro de género.")} />
           ) : (
             <PosterGrid items={results ?? []} onOpen={openDetail} loading={results === null} />
           )}
@@ -443,7 +489,7 @@ export default function App() {
         <div className="fade-in">
           <h1 className="mb-6 text-[26px] font-medium">{t("Favoritos")}</h1>
           {favorites.length === 0 ? (
-            <Empty icon={<Heart size={24} />} title={t("Aún no tienes favoritos")} text={t("Pulsa el corazón en una serie para guardarla aquí.")} />
+            <Empty icon={<Heart size={24} />} title={t("Aún no tienes favoritos")} text={t("Pulsa el corazón en un título para guardarlo aquí.")} />
           ) : (
             <PosterGrid items={favorites} onOpen={openDetail} />
           )}
@@ -459,7 +505,7 @@ export default function App() {
             const known = [...progress, ...favorites].find((x) => x.id === n.mediaId);
             const media: Saved = known ?? {
               id: n.mediaId, title: n.series, cover: n.cover ?? "", banner: null, episodes: null,
-              siteUrl: "", year: null, format: null,
+              siteUrl: "", year: null, format: kindOf(n.mediaId) === "movie" ? "MOVIE" : null,
             };
             choose(media, n.episode, time);
           }}
@@ -500,8 +546,8 @@ export default function App() {
           onWatch={(m) => choose(m)}
           onOpen={openDetail}
           onMenu={(m, at) => {
-            const n = Math.max(1, availableEpisodes(m));
-            setMenu({ target: Array.from({ length: n }, (_, k) => ({ media: toSaved(m), episode: k + 1 })), at });
+            const eps = allEpisodes(m);
+            setMenu({ target: (eps.length ? eps : [firstEpisode(m)]).map((episode) => ({ media: toSaved(m), episode })), at });
           }}
           demo={DEMO}
         />
@@ -585,8 +631,8 @@ export default function App() {
       <TopBar
         query={query}
         onQuery={onQuery}
-        categories={CATEGORIES}
-        active={view.kind === "home" ? category : null}
+        categories={categories}
+        active={view.kind === "home" ? cat.id : null}
         onCategory={(id) => {
           setCategory(id);
           go({ kind: "home" });
@@ -664,6 +710,7 @@ export default function App() {
           prefs={prefs}
           onPlaying={() => watch(session.target.media, session.target.episode)}
           onWatched={() => markWatched(session.target.media, session.target.episode)}
+          nextEpisode={library.queue.length > 0 ? null : nextEpisode(session.target.media, session.target.episode)}
           onNext={
             // a guest follows the host: no next of its own
             inRoom && !isHost
@@ -674,8 +721,8 @@ export default function App() {
                   const q = library.shift();
                   if (q) choose(q.media, q.episode, null, playback.autoNext);
                 }
-              : !session.target.media.episodes || session.target.episode < session.target.media.episodes
-                ? () => choose(session.target.media, session.target.episode + 1, null, playback.autoNext)
+              : nextEpisode(session.target.media, session.target.episode) != null
+                ? () => choose(session.target.media, nextEpisode(session.target.media, session.target.episode)!, null, playback.autoNext)
                 : null
           }
           onRepick={() => choose(session.target.media, session.target.episode)}

@@ -1,6 +1,7 @@
 // Playback bridge: torrent engine + mpv (src-tauri/src/player.rs).
 
 import { invoke } from "@tauri-apps/api/core";
+import { kindOf, splitEpisode } from "./episodes";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { inTauri } from "./discord";
 import { t, tErr } from "./i18n";
@@ -102,8 +103,11 @@ const engineSettings = (s: DownloadSettings) => ({
   upnp: sharingAllowed(s) && s.incoming && s.upnp,
 });
 
-export async function open(sources: string[], fileIdx: number | null, episode: number | null, s: DownloadSettings) {
-  const o = await call<Opened>("play_open", { sources, fileIdx, episode, settings: engineSettings(s) });
+export async function open(sources: string[], fileIdx: number | null, mediaId: number, ep: number, s: DownloadSettings) {
+  // a film is the largest video of its torrent
+  const { season, n } = splitEpisode(mediaId, ep);
+  const episode = kindOf(mediaId) === "movie" ? null : n;
+  const o = await call<Opened>("play_open", { sources, fileIdx, season, episode, settings: engineSettings(s) });
   if (!o.direct) opened.set(o.id, o.path);
   return o;
 }
@@ -148,6 +152,8 @@ export type PlayerInfo = {
   cover: string | null;
   banner: string | null;
   hasNext: boolean;
+  /** the series' next episode (null: the queue decides, or unknown) */
+  nextEpisode: number | null;
 };
 
 export const launch = (url: string, title: string, audio: string[], subs: string[], info: PlayerInfo, start: number | null) =>

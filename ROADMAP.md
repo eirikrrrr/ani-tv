@@ -32,6 +32,7 @@ se decida pasar a beta. Cada versión publicada trae sus notas en
 | alpha.15 | **Aleatorio**: recreativa retro con filtros, tiradas ×1/×5, cartas con rareza según AniList, efectos pixel y mascota provisional |
 | alpha.16 | **Aleatorio renovado** (tragaperras, 1–5 cartas, filtros que funcionan, ciudad nocturna con la hora), sección *Especial* y **capturas a notas** desde el reproductor |
 | alpha.17 | Ajustes de Aleatorio: botón sobrio con estrella pixel, hora junto a las cartas, nombres reales en los rodillos, efectos recolocados |
+| siguiente | **Más que anime**: películas y series (catálogo Cinemeta, temporadas, búsqueda por IMDb) en Inicio, Explorar y Aleatorio |
 | alpha.18 | Aleatorio sin bloqueos (menos peticiones, tiempo máximo) y límite de 3 tiradas por minuto con candado |
 
 ---

@@ -15,7 +15,7 @@
 
 <p align="center">
   <img src="src-tauri/icons/128x128@2x.png" width="72" alt="Logo de Anime TV"><br>
-  <b>Un reproductor de anime de escritorio que enseña a tus amigos lo que estás viendo.</b><br>
+  <b>Un reproductor de escritorio de anime, películas y series que enseña a tus amigos lo que estás viendo.</b><br>
   Explora el catálogo, elige un episodio en <i>tu</i> idioma, empieza a verlo en segundos —<br>
   y tu perfil de Discord cambia a la portada de la serie: <i>«Viendo … · Episodio 5»</i>.
 </p>
@@ -73,9 +73,9 @@
 
 | Tipo | Qué es | Notas |
 |---|---|---|
-| **Torznab** | La API que exponen Prowlarr y Jackett para cientos de sitios | URL tipo `http://localhost:9696/1/api` + API key; categoría anime 5070 por defecto |
+| **Torznab** | La API que exponen Prowlarr y Jackett para cientos de sitios | URL tipo `http://localhost:9696/1/api` + API key; las categorías siguen lo que buscas (anime 5070, películas 2000, series 5000) salvo que pongas las tuyas |
 | **RSS** | Cualquier feed de torrents | `{query}` se sustituye por la búsqueda; el *idioma de subtítulos por defecto* ayuda con feeds que no lo indican |
-| **Addon de Stremio** | Un servicio HTTP con un `manifest.json` | Los streams se piden por id de Kitsu / IMDb / MAL / AniList; en los packs viene el archivo exacto |
+| **Addon de Stremio** | Un servicio HTTP con un `manifest.json` | El anime se pide por id de Kitsu / IMDb / MAL / AniList; las películas y series, por id de IMDb; en los packs viene el archivo exacto |
 
 Los **catálogos de addons** (listas en el formato `addonscollection.json` de Stremio)
 alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añadir otros por URL.
@@ -127,6 +127,7 @@ alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añ
 - [x] **alpha.12**: cola de descargas, ver sin conexión
 - [x] **alpha.13**: enviar a la smart TV (DLNA)
 - [x] **alpha.14**: rooms para ver con amigos en la red local
+- [x] Películas y series además de anime (catálogo Cinemeta), también en *Aleatorio*
 - [ ] Chromecast e invitados por navegador en las rooms (ffmpeg) · rooms por internet
 - [ ] Sincronizar progreso con AniList / MAL, avisos de episodios nuevos
 - [ ] Instaladores firmados y actualización automática · builds para Linux y macOS

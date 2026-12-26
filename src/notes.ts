@@ -7,6 +7,7 @@
 // recognised too and become links that jump to that moment.
 
 import { invoke } from "@tauri-apps/api/core";
+import { epLabel } from "./episodes";
 import { useCallback, useEffect, useState } from "react";
 import { inTauri } from "./discord";
 import { t } from "./i18n";
@@ -151,7 +152,7 @@ export function toMarkdown(notes: Note[]): string {
     lines.push(`## ${list[0].series}`, "");
     const eps = [...new Set(list.map((n) => n.episode))].sort((a, b) => a - b);
     for (const ep of eps) {
-      lines.push(`### ${t("Episodio {n}", { n: ep })}`);
+      lines.push(`### ${epLabel(mediaId, ep)}`);
       for (const n of episodeNotes(list, mediaId, ep)) {
         lines.push(`- ${n.time != null ? `**${formatTime(n.time)}** ` : ""}${n.text.replace(/\n/g, " ")}${n.image ? ` (${t("captura")}: ${n.image})` : ""}`);
       }

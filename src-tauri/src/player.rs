@@ -97,11 +97,12 @@ pub async fn play_open(
     player: State<'_, Player>,
     sources: Vec<String>,
     file_idx: Option<usize>,
+    season: Option<u32>,
     episode: Option<u32>,
     settings: EngineSettings,
 ) -> Result<Opened, String> {
     let e = engine(&app, &player, &settings).await?;
-    e.open_any(&sources, file_idx, episode).await.map_err(|e| e.to_string())
+    e.open_any(&sources, file_idx, season, episode).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

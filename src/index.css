@@ -1031,6 +1031,7 @@ html[data-fx="off"] :is(.cinema-poster, .cinema-glow, .uploading, .seek-chevrons
 }
 .count-btn:hover:not(:disabled) { transform: translateY(-2px); color: #fff; }
 .count-on { border-color: #c9bcff; color: #fff; background: #241e5c; box-shadow: 0 0 0 2px #7c5cff, 0 0 16px rgb(140 110 255 / 0.7); }
+.kind-btn { width: auto; height: 34px; padding: 0 12px; font-size: 16px; }
 .px-check {
   display: grid; place-items: center; flex-shrink: 0;
   width: 18px; height: 18px;

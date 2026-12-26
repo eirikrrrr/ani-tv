@@ -5,6 +5,7 @@
 import {
   AlertTriangle, ArrowDown, ArrowUp, Gauge, HardDriveDownload, Pause, Play, RotateCw, Router, Share2, ShieldAlert, Square, Trash2, Upload, Users, WifiOff, X,
 } from "lucide-react";
+import { epShort } from "../episodes";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as player from "../player";
@@ -214,7 +215,7 @@ function OfflineList(props: { offline: Offline; onPlay: (m: Saved, episode: numb
               </button>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px]">
-                  {x.media.title} <span className="text-muted">· Ep. {x.episode}</span>
+                  {x.media.title} <span className="text-muted">· {epShort(x.media.id, x.episode)}</span>
                 </p>
                 <p className="flex flex-wrap items-center gap-x-3 text-[12.5px] text-muted">
                   <span className={x.state === "error" || x.state === "missing" ? "text-amber-500" : x.state === "done" ? "text-emerald-500" : ""}>
@@ -320,7 +321,7 @@ function SharingNow(props: { seeding: Seeding }) {
               <img src={x.cover} alt="" className="h-12 w-8 rounded-md object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14.5px]">
-                  {x.series} <span className="text-muted">· Ep. {x.episode}</span>
+                  {x.series} <span className="text-muted">· {epShort(x.mediaId, x.episode)}</span>
                 </p>
                 <p className="flex flex-wrap gap-x-3 text-[12.5px] text-muted">
                   {st ? (

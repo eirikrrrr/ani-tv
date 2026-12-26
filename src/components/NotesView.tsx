@@ -2,6 +2,7 @@
 // own, or one written in its text) opens that episode at that moment.
 
 import { Copy, NotebookPen, Pencil, Play, Search, Trash2 } from "lucide-react";
+import { epLabel, watchLabel } from "../episodes";
 import { useMemo, useState } from "react";
 import { episodeNotes, toMarkdown, useNotes, type Note } from "../notes";
 import { Empty } from "./Media";
@@ -89,10 +90,10 @@ export function NotesView(props: {
           {g.episodes.map((e) => (
             <div key={e.episode} className="mt-4">
               <div className="mb-1 flex items-center gap-2">
-                <p className="text-[13px] font-semibold tracking-wide text-accent uppercase">{t("Episodio {n}", { n: e.episode })}</p>
+                <p className="text-[13px] font-semibold tracking-wide text-accent uppercase">{epLabel(g.mediaId, e.episode)}</p>
                 <button
                   onClick={() => props.onPlay({ mediaId: g.mediaId, series: g.series, cover: g.cover, episode: e.episode }, null)}
-                  title={t("Ver episodio {n}", { n: e.episode })}
+                  title={watchLabel(g.mediaId, e.episode)}
                   className="grid size-7 place-items-center rounded-full text-muted hover:bg-accent hover:text-white"
                 >
                   <Play size={12} fill="currentColor" />

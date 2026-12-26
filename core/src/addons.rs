@@ -17,6 +17,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use crate::release::{self, Lang};
+use crate::scene;
 use crate::sources::{parse_size, Error, Release};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -280,11 +281,19 @@ pub async fn ids_from(mapping_url: &str, anilist: u32) -> Result<Ids, Error> {
     Ok(ids)
 }
 
-/// What is being looked for, in AniList terms.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "camelCase")]
+/// The title looked for, by the id of the catalogue it comes from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TitleId {
+    /// anime: mapped to the addon's ids; episodes count from 1
+    Anilist(u32),
+    /// films and series ("tt…"); episodes count inside `Target::season`
+    Imdb(String),
+}
+
+#[derive(Debug, Clone)]
 pub struct Target {
-    pub anilist_id: u32,
+    pub id: TitleId,
+    pub season: Option<u32>,
     pub episode: Option<u32>,
     pub movie: bool,
 }
@@ -317,6 +326,14 @@ pub fn candidates(ids: &Ids, t: &Target) -> Vec<(String, String)> {
     v.push(("series".into(), format!("anilist:{}:{ep}", ids.anilist)));
     v.push(("anime".into(), format!("anilist:{}:{ep}", ids.anilist)));
     v
+}
+
+/// The same for a film or series known by its IMDb id.
+fn imdb_candidates(imdb: &str, t: &Target) -> Vec<(String, String)> {
+    if t.movie {
+        return vec![("movie".into(), imdb.into())];
+    }
+    vec![("series".into(), format!("{imdb}:{}:{}", t.season.unwrap_or(1), t.episode.unwrap_or(1)))]
 }
 
 /// The first candidate this addon understands.
@@ -404,8 +421,9 @@ fn magnet(hash: &str, name: &str, sources: &[String]) -> String {
 }
 
 /// A stream from an addon → a release for the picker. `None` when it has
-/// nothing playable (neither a torrent nor an http(s) URL).
-pub fn to_release(source_id: &str, s: Stream) -> Option<Release> {
+/// nothing playable (neither a torrent nor an http(s) URL). `anime` says how
+/// to read the languages (see `scene.rs`).
+pub fn to_release(source_id: &str, s: Stream, anime: bool) -> Option<Release> {
     let hash = s.info_hash.as_deref().map(str::to_ascii_lowercase).filter(|h| h.len() == 40 || h.len() == 32);
     let url = s.url.clone().filter(|u| u.starts_with("https://") || u.starts_with("http://"));
     if hash.is_none() && url.is_none() {
@@ -419,15 +437,20 @@ pub fn to_release(source_id: &str, s: Stream) -> Option<Release> {
     let all_text = format!("{}\n{}", s.name.as_deref().unwrap_or(""), body);
 
     let mut parsed = release::parse(&display);
-    let (audio, subs, raw) = release::detect_languages(&all_text);
-    parsed.audio = audio;
-    parsed.subs = subs;
-    parsed.raw = raw;
-    for (flag, lang) in FLAGS {
-        if all_text.contains(flag) && !parsed.subs.contains(lang) {
-            parsed.subs.push(*lang);
-            parsed.raw = false;
+    if anime {
+        let (audio, subs, raw) = release::detect_languages(&all_text);
+        parsed.audio = audio;
+        parsed.subs = subs;
+        parsed.raw = raw;
+        for (flag, lang) in FLAGS {
+            if all_text.contains(flag) && !parsed.subs.contains(lang) {
+                parsed.subs.push(*lang);
+                parsed.raw = false;
+            }
         }
+    } else {
+        (parsed.audio, parsed.subs) = scene::languages(&all_text);
+        parsed.raw = false;
     }
     if parsed.resolution.is_none() {
         parsed.resolution = release::parse(&all_text.replace('\n', " ")).resolution;
@@ -467,14 +490,17 @@ pub async fn streams(
     target: &Target,
     mapping_url: &str,
 ) -> Result<Vec<Release>, Error> {
-    let ids = ids_from(mapping_url, target.anilist_id).await?;
-    let cands = candidates(&ids, target);
+    let cands = match &target.id {
+        TitleId::Anilist(id) => candidates(&ids_from(mapping_url, *id).await?, target),
+        TitleId::Imdb(id) => imdb_candidates(id, target),
+    };
     let Some((ty, id)) = pick(support, &cands) else {
         return Err(Error::Feed("este addon no reconoce la serie (no hay un id compatible)".into()));
     };
     let id_enc: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect::<String>().replace("%3A", ":");
+    let anime = matches!(target.id, TitleId::Anilist(_));
     let s: Streams = get_json(&format!("{}/stream/{ty}/{id_enc}.json", base.trim_end_matches('/'))).await?;
-    Ok(s.streams.into_iter().filter_map(|st| to_release(source_id, st)).collect())
+    Ok(s.streams.into_iter().filter_map(|st| to_release(source_id, st, anime)).collect())
 }
 
 #[cfg(test)]
@@ -540,7 +566,7 @@ mod tests {
 
     #[test]
     fn candidate_ids_follow_addon_support() {
-        let t = Target { anilist_id: 154587, episode: Some(5), movie: false };
+        let t = Target { id: TitleId::Anilist(154587), season: None, episode: Some(5), movie: false };
         let c = candidates(&ids(), &t);
         let kitsu_only = StreamSupport { types: vec!["series".into()], id_prefixes: Some(vec!["kitsu".into()]) };
         assert_eq!(pick(&kitsu_only, &c), Some(("series".into(), "kitsu:46474:5".into())));
@@ -551,7 +577,7 @@ mod tests {
         let movies = StreamSupport { types: vec!["movie".into()], id_prefixes: None };
         assert_eq!(pick(&movies, &c), None);
 
-        let m = Target { anilist_id: 1, episode: None, movie: true };
+        let m = Target { id: TitleId::Anilist(1), season: None, episode: None, movie: true };
         assert_eq!(pick(&imdb_only, &candidates(&ids(), &m)), Some(("movie".into(), "tt22248376".into())));
     }
 
@@ -564,7 +590,7 @@ mod tests {
             "fileIdx": 4,
             "sources": ["tracker:udp://tracker.example.org:1337/announce", "dht:0123"]
         }"#).unwrap();
-        let r = to_release("addon", s).unwrap();
+        let r = to_release("addon", s, true).unwrap();
         assert_eq!(r.title, "[GroupA] Sousou no Frieren - 05 (1080p) [HEVC]");
         assert_eq!(r.seeders, Some(152));
         assert_eq!(r.size, Some(1395864371));
@@ -578,12 +604,29 @@ mod tests {
         assert!(m.contains("&tr=udp%3A%2F%2Ftracker.example.org%3A1337%2Fannounce"));
 
         let http: Stream = serde_json::from_str(r#"{"name":"Direct","title":"Frieren 05 720p","url":"https://cdn.example.org/v.mp4"}"#).unwrap();
-        let r = to_release("addon", http).unwrap();
+        let r = to_release("addon", http, true).unwrap();
         assert_eq!(r.url.as_deref(), Some("https://cdn.example.org/v.mp4"));
         assert!(r.magnet.is_none());
 
         let nothing: Stream = serde_json::from_str(r#"{"name":"YouTube","ytId":"abc"}"#).unwrap();
-        assert!(to_release("addon", nothing).is_none());
+        assert!(to_release("addon", nothing, true).is_none());
+    }
+
+    #[tokio::test]
+    async fn films_and_series_go_by_imdb_id() {
+        let addon = serve(vec![
+            ("/stream/series/tt0000002:2:5.json", r#"{"streams":[{"title":"Show.S02E05.1080p.WEB 🇪🇸","infoHash":"89abcdef0123456789abcdef0123456789abcdef"}]}"#),
+            ("/stream/movie/tt0000003.json", r#"{"streams":[{"title":"Film.2019.1080p","infoHash":"89abcdef0123456789abcdef0123456789abcdef"}]}"#),
+        ])
+        .await;
+        let support = StreamSupport { types: vec!["movie".into(), "series".into()], id_prefixes: Some(vec!["tt".into()]) };
+        // no mapping service involved
+        let t = Target { id: TitleId::Imdb("tt0000002".into()), season: Some(2), episode: Some(5), movie: false };
+        let rs = streams("ex", &addon, &support, &t, "http://127.0.0.1:1/none").await.unwrap();
+        assert_eq!((rs[0].parsed.audio.clone(), rs[0].parsed.subs.len()), (vec![Lang::Es], 0));
+        let t = Target { id: TitleId::Imdb("tt0000003".into()), season: None, episode: None, movie: true };
+        let rs = streams("ex", &addon, &support, &t, "http://127.0.0.1:1/none").await.unwrap();
+        assert!(rs[0].parsed.audio.is_empty(), "not assumed to be Japanese");
     }
 
     async fn serve(routes: Vec<(&'static str, &'static str)>) -> String {
@@ -629,7 +672,7 @@ mod tests {
         let (base, m) = fetch_manifest(&format!("{addon}/manifest.json")).await.unwrap();
         assert_eq!(base, addon);
         let support = m.stream_support().unwrap();
-        let t = Target { anilist_id: 9001, episode: Some(3), movie: false };
+        let t = Target { id: TitleId::Anilist(9001), season: None, episode: Some(3), movie: false };
         let rs = streams("ex", &base, &support, &t, &format!("{mapping}/mappings")).await.unwrap();
         assert_eq!(rs.len(), 1);
         assert_eq!(rs[0].seeders, Some(9));

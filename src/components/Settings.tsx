@@ -306,7 +306,7 @@ export function SettingsView(props: {
 
       <Card title={t("Acerca de")}>
         <p className="text-[14.5px] text-muted">
-          Anime TV {__APP_VERSION__} · {t("catálogo e imágenes de AniList. La app no aloja ni distribuye contenido.")}
+          Anime TV {__APP_VERSION__} · {t("catálogo e imágenes de AniList (anime) y Cinemeta (películas y series). La app no aloja ni distribuye contenido.")}
         </p>
       </Card>
     </div>
