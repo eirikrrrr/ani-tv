@@ -1,6 +1,6 @@
 # Hoja de ruta de Anime TV
 
-Estado al 26 de diciembre de 2026 · última versión: **0.1.0-alpha.19**
+Estado al 26 de diciembre de 2026 · última versión: **0.1.0-alpha.20**
 
 Este documento dice qué viene después y en qué orden, y cómo se describe una feature nueva
 antes de construirla. La lista corta está en el [README](README.es.md) (sección *Hoja de ruta*).
@@ -34,6 +34,7 @@ se decida pasar a beta. Cada versión publicada trae sus notas en
 | alpha.17 | Ajustes de Aleatorio: botón sobrio con estrella pixel, hora junto a las cartas, nombres reales en los rodillos, efectos recolocados |
 | alpha.18 | Aleatorio sin bloqueos (menos peticiones, tiempo máximo) y límite de 3 tiradas por minuto con candado |
 | alpha.19 | **Más que anime**: películas y series (catálogo Cinemeta, temporadas, búsqueda por IMDb) en Inicio, Explorar y Aleatorio |
+| alpha.20 | **Ficha ampliada**: reparto con fotos y personajes (voces en anime), datos de producción, premios, taquilla y gráficos de notas |
 
 ---
 
