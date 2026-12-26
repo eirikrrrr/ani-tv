@@ -27,7 +27,8 @@
 > [!NOTE]
 > Anime TV is in **alpha**. Catalogue, Discord, sources, addons and torrent streaming
 > work; expect rough edges. The interface is in **Spanish** for now (menu names below are
-> given as they appear in the app). The screenshots use an invented catalogue.
+> given as they appear in the app). Most screenshots use an invented catalogue; the title pages
+> below show real public data.
 
 ---
 
@@ -45,6 +46,20 @@
   <img src="docs/assets/addons.png" alt="Addon store" width="62%">
   <img src="docs/assets/narrow.png" alt="Compact window with dock" width="26%">
 </p>
+
+## 🎬 Cast and stats on every title
+
+<p align="center">
+  <img src="docs/assets/title-series.jpg" alt="Series page: seasons, cast and average rating per season" width="92%">
+</p>
+<p align="center">
+  <img src="docs/assets/title-film.jpg" alt="Film page: cast, credits, budget and box office" width="45%">
+  <img src="docs/assets/title-anime.jpg" alt="Anime page: episodes, characters and voice actors" width="45%">
+</p>
+
+Cast with photos and characters (voice actors for anime), production facts, awards, box office
+and scores. Data: Cinemeta, TVmaze, Wikidata / Wikimedia Commons and AniList. Posters and photos
+belong to their owners.
 
 ## 🔧 How it works
 

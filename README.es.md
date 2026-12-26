@@ -26,7 +26,8 @@
 
 > [!NOTE]
 > Anime TV está en **alpha**. El catálogo, Discord, las fuentes, los addons y el streaming
-> por torrent funcionan; puede haber detalles por pulir. Las capturas usan un catálogo inventado.
+> por torrent funcionan; puede haber detalles por pulir. Casi todas las capturas usan un catálogo
+> inventado; las fichas de más abajo muestran datos públicos reales.
 
 ---
 
@@ -44,6 +45,20 @@
   <img src="docs/assets/addons.png" alt="Tienda de addons" width="62%">
   <img src="docs/assets/narrow.png" alt="Ventana estrecha con dock" width="26%">
 </p>
+
+## 🎬 Reparto y estadísticas en cada ficha
+
+<p align="center">
+  <img src="docs/assets/title-series.jpg" alt="Ficha de una serie: temporadas, reparto y nota media por temporada" width="92%">
+</p>
+<p align="center">
+  <img src="docs/assets/title-film.jpg" alt="Ficha de una película: reparto, créditos y datos" width="45%">
+  <img src="docs/assets/title-anime.jpg" alt="Ficha de un anime: episodios, personajes y voces" width="45%">
+</p>
+
+Reparto con foto y personaje (actores de voz en anime), datos de producción, premios, taquilla y
+notas. Datos: Cinemeta, TVmaze, Wikidata / Wikimedia Commons y AniList. Los carteles y las fotos
+son de sus propietarios.
 
 ## 🔧 Cómo funciona
 
