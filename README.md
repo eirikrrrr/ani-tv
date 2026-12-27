@@ -21,14 +21,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/home.png" alt="AnyTV home screen" width="92%">
+  <img src="docs/assets/home.jpg" alt="AnyTV home screen: popular films" width="92%">
 </p>
 
 > [!NOTE]
 > AnyTV is in **alpha**. Catalogue, Discord, sources, addons and torrent streaming
-> work; expect rough edges. The interface is in **Spanish** for now (menu names below are
-> given as they appear in the app). Most screenshots use an invented catalogue; the title pages
-> below show real public data.
+> work; expect rough edges. The interface is in **English and Spanish**. Screenshots of
+> Home, Explore and the title pages show real public data; the smaller ones use an invented
+> catalogue. Posters and photos belong to their owners.
 
 ---
 
@@ -43,8 +43,10 @@
 | 🦊 **Animated cursor & motion** — chibi characters (or your own GIF) as the mouse pointer, sakura petals, smooth transitions. Dark and light modes, ready-made themes, or your own colours. Settings live in a `settings.json` you can open and edit. | <img src="docs/assets/settings.png" alt="Animated cursor settings" width="100%"> |
 
 <p align="center">
+  <img src="docs/assets/explore.jpg" alt="Explore: films by genre" width="92%">
+</p>
+<p align="center">
   <img src="docs/assets/addons.png" alt="Addon store" width="62%">
-  <img src="docs/assets/narrow.png" alt="Compact window with dock" width="26%">
 </p>
 
 ## 🎬 Cast and stats on every title
@@ -144,13 +146,18 @@ store. Only the official Stremio catalogue is included; you can add others by UR
 - [x] **alpha.12** — download queue, offline viewing
 - [x] **alpha.13** — cast to smart TVs (DLNA)
 - [x] **alpha.14** — watch-together rooms on the local network
-- [x] Films and series besides anime (Cinemeta catalogue), also in *Random*
-- [x] Clips from the player: video, GIF, WebP or MP3, reframing, speed, size limit, gallery and joining
-- [x] Download queue from each title's page, with finished files tidily named in your own folder
-- [x] Export notes as an offline website, Markdown or a .zip
+- [x] **alpha.15–18** — *Random*: a retro arcade that picks what to watch; snapshots in notes
+- [x] **alpha.19** — films and series besides anime (Cinemeta catalogue), also in *Random*
+- [x] **alpha.20** — cast, credits and statistics on every title page
+- [x] **alpha.21** — the app is now AnyTV; clips from the player: video, GIF, WebP or MP3, reframing, speed, size limit, gallery and joining
+- [x] **alpha.21** — download queue from each title's page, with finished files tidily named in your own folder
+- [x] **alpha.21** — export notes as an offline website, Markdown or a .zip
+- [x] **alpha.21** — colour themes and your own colours; a settings file you can open and edit
+- [ ] Linux packages: .deb, .rpm, .AppImage, .tar.gz (x86_64 and arm64) — *in progress*, then the embedded player on Linux
+- [ ] Android TV app (.apk) — *being studied*
 - [ ] Chromecast and browser guests in rooms (ffmpeg) · rooms over the internet
 - [ ] AniList / MAL progress sync, new-episode notifications
-- [ ] Code-signed installers and auto-update · Linux & macOS builds
+- [ ] Code-signed installers and auto-update · macOS builds
 
 The detailed plan (goals, done-when checks, open decisions and a template for new
 features) lives in [ROADMAP.md](ROADMAP.md) (Spanish).

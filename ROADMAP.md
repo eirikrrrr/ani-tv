@@ -1,6 +1,6 @@
 # Hoja de ruta de AnyTV
 
-Estado al 26 de diciembre de 2026 · última versión: **0.1.0-alpha.20**
+Estado al 27 de diciembre de 2026 · última versión: **0.1.0-alpha.21**
 
 Este documento dice qué viene después y en qué orden, y cómo se describe una feature nueva
 antes de construirla. La lista corta está en el [README](README.es.md) (sección *Hoja de ruta*).
@@ -35,6 +35,7 @@ se decida pasar a beta. Cada versión publicada trae sus notas en
 | alpha.18 | Aleatorio sin bloqueos (menos peticiones, tiempo máximo) y límite de 3 tiradas por minuto con candado |
 | alpha.19 | **Más que anime**: películas y series (catálogo Cinemeta, temporadas, búsqueda por IMDb) en Inicio, Explorar y Aleatorio |
 | alpha.20 | **Ficha ampliada**: reparto con fotos y personajes (voces en anime), datos de producción, premios, taquilla y gráficos de notas |
+| alpha.21 | La app pasa a llamarse **AnyTV**. **Clips** desde el reproductor, **cola de descargas** desde la ficha a tu carpeta, **exportar notas** (web, Markdown, .zip), **colores** a tu gusto y **archivo de configuración** editable |
 
 ---
 
@@ -52,7 +53,9 @@ Las fichas completas están en [Features nuevas](#-features-nuevas).
 | ~~alpha.12~~ | ~~**Cola de descargas** / ver sin conexión (F3, fase B) + caché del DHT~~ ✅ | L |
 | ~~alpha.13~~ | ~~**Enviar a la TV por DLNA** (F4, fase A) + servidor en la LAN~~ ✅ | L |
 | ~~alpha.14~~ | ~~**Rooms en la LAN, entre apps** (F2, fase A)~~ ✅ | L |
-| alpha.15 | Conversión con ffmpeg → **Chromecast** (F4-B) e **invitados por navegador** (F2-B) | XL |
+| siguiente | **Linux**: .deb, .rpm, .AppImage y .tar.gz (x86_64 y arm64), en curso; después, el reproductor dentro de la ventana, para tener controles, clips y capturas | L |
+| en estudio | **Android TV** (.apk): reproductor propio y navegación con mando. Los televisores LG (webOS) no instalan APK | XL |
+| más adelante | Conversión con ffmpeg → **Chromecast** (F4-B) e **invitados por navegador** (F2-B) | XL |
 | más adelante | **Rooms por internet** (F2, fase C) | XL |
 
 ### ✅ Continuar donde lo dejaste (alpha.11)
@@ -206,15 +209,14 @@ probar en teles reales.
 - **Avisos de episodios nuevos** de las series que sigues (notificación del sistema).
 - **Notas:**
   - añadirlas desde la ficha de la serie
-  - exportar e importar (copia de seguridad)
-  - capturas del fotograma junto a la nota
+  - importar las notas exportadas (exportar ya está, alpha.21)
 
 ## 🏁 Antes de salir de alpha
 
 - **Instaladores firmados**: hoy Windows avisa al instalar.
 - **Actualización automática** dentro de la app.
 - **Licencia del proyecto:** falta un archivo `LICENSE` (ver *Decisiones pendientes*).
-- **Linux y macOS:** builds en CI. El reproductor integrado necesita trabajo aparte en cada sistema.
+- **macOS:** builds en CI (Linux está en *Próximas versiones*). El reproductor integrado necesita trabajo aparte en cada sistema.
 
 ---
 

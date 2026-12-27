@@ -21,13 +21,14 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/home.png" alt="Pantalla de inicio de AnyTV" width="92%">
+  <img src="docs/assets/home.jpg" alt="Pantalla de inicio de AnyTV: películas populares" width="92%">
 </p>
 
 > [!NOTE]
 > AnyTV está en **alpha**. El catálogo, Discord, las fuentes, los addons y el streaming
-> por torrent funcionan; puede haber detalles por pulir. Casi todas las capturas usan un catálogo
-> inventado; las fichas de más abajo muestran datos públicos reales.
+> por torrent funcionan; puede haber detalles por pulir. La interfaz está en **español e
+> inglés**. Las capturas de Inicio, Explorar y las fichas muestran datos públicos reales; las
+> más pequeñas usan un catálogo inventado. Los carteles y las fotos son de sus propietarios.
 
 ---
 
@@ -42,8 +43,10 @@
 | 🦊 **Cursor animado y movimiento** — personajes chibi (o tu propio GIF) como puntero, pétalos de sakura y transiciones suaves. Modo oscuro y claro, temas listos o tus propios colores. Los ajustes están en un `settings.json` que puedes abrir y editar. | <img src="docs/assets/settings.png" alt="Ajustes del cursor animado" width="100%"> |
 
 <p align="center">
+  <img src="docs/assets/explore.jpg" alt="Explorar: películas por género" width="92%">
+</p>
+<p align="center">
   <img src="docs/assets/addons.png" alt="Tienda de addons" width="62%">
-  <img src="docs/assets/narrow.png" alt="Ventana estrecha con dock" width="26%">
 </p>
 
 ## 🎬 Reparto y estadísticas en cada ficha
@@ -142,13 +145,18 @@ alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añ
 - [x] **alpha.12**: cola de descargas, ver sin conexión
 - [x] **alpha.13**: enviar a la smart TV (DLNA)
 - [x] **alpha.14**: rooms para ver con amigos en la red local
-- [x] Películas y series además de anime (catálogo Cinemeta), también en *Aleatorio*
-- [x] Clips desde el reproductor: vídeo, GIF, WebP o MP3, encuadre, velocidad, límite de tamaño, galería y unión
-- [x] Cola de descargas desde cada ficha, con los archivos terminados bien nombrados en tu carpeta
-- [x] Exportar las notas como sitio web sin conexión, Markdown o .zip
+- [x] **alpha.15–18**: *Aleatorio*, una recreativa retro que elige qué ver; capturas en las notas
+- [x] **alpha.19**: películas y series además de anime (catálogo Cinemeta), también en *Aleatorio*
+- [x] **alpha.20**: reparto, créditos y estadísticas en cada ficha
+- [x] **alpha.21**: la app pasa a llamarse AnyTV; clips desde el reproductor: vídeo, GIF, WebP o MP3, encuadre, velocidad, límite de tamaño, galería y unión
+- [x] **alpha.21**: cola de descargas desde cada ficha, con los archivos terminados bien nombrados en tu carpeta
+- [x] **alpha.21**: exportar las notas como sitio web sin conexión, Markdown o .zip
+- [x] **alpha.21**: temas de color y colores propios; archivo de configuración que puedes abrir y editar
+- [ ] Paquetes para Linux: .deb, .rpm, .AppImage, .tar.gz (x86_64 y arm64), *en curso*; después, el reproductor integrado en Linux
+- [ ] App para Android TV (.apk), *en estudio*
 - [ ] Chromecast e invitados por navegador en las rooms (ffmpeg) · rooms por internet
 - [ ] Sincronizar progreso con AniList / MAL, avisos de episodios nuevos
-- [ ] Instaladores firmados y actualización automática · builds para Linux y macOS
+- [ ] Instaladores firmados y actualización automática · builds para macOS
 
 El plan detallado (objetivos, cuándo está listo cada cosa, decisiones pendientes y una
 plantilla para features nuevas) está en [ROADMAP.md](ROADMAP.md).
