@@ -18,6 +18,8 @@ use std::sync::Mutex;
 use anime_tv_core::torrent::{Engine, EngineOptions, Opened, Status};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+#[cfg(target_os = "linux")]
+use crate::x11host;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, OnceCell};
@@ -328,7 +330,7 @@ fn ipc_path() -> String {
 }
 
 /// Opens mpv on `url` (replacing a previous one): inside the app window on
-/// Windows, in its own window elsewhere. Emits `player-exited` when mpv
+/// Windows and on Linux with X11, in its own window elsewhere. Emits `player-exited` when mpv
 /// goes away, and every mpv event / property change as `mpv`.
 #[tauri::command]
 pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: LaunchArgs) -> Result<Launched, String> {
@@ -338,7 +340,7 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
     stop_mpv(&app, &player);
 
     // the child window mpv draws into
-    let host = if cfg!(windows) { create_host(&app).await.unwrap_or(0) } else { 0 };
+    let host = create_host(&app).await.unwrap_or(0);
     let embedded = host != 0;
 
     let ipc = ipc_path();
@@ -367,6 +369,10 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
             .arg("--input-cursor=no")
             .arg("--cursor-autohide=always")
             .arg("--background-color=#000000");
+        // the host is an X11 window: mpv must not pick Wayland. An empty or
+        // missing name would still find the default socket.
+        #[cfg(target_os = "linux")]
+        cmd.env("WAYLAND_DISPLAY", "none").env("XDG_SESSION_TYPE", "x11");
     } else {
         cmd.arg("--force-window=immediate").arg("--keep-open=no");
     }
@@ -700,7 +706,7 @@ async fn pump<S: AsyncRead + AsyncWrite>(app: AppHandle, conn: S, rx: &mut mpsc:
     }
 }
 
-// ---- embedding (Windows) ----------------------------------------------------
+// ---- embedding (Windows, Linux) ----------------------------------------------------
 
 /// The controls window: transparent, borderless, owned by the main window
 /// (so it stays above it, hides when it is minimised), over its client area.
@@ -715,7 +721,8 @@ fn open_overlay(app: &AppHandle) -> Result<(), String> {
         .transparent(true)
         .shadow(false)
         .skip_taskbar(true)
-        .resizable(false)
+        // GTK ignores the size we set on a window that is not resizable
+        .resizable(cfg!(target_os = "linux"))
         .visible(false)
         .focused(true)
         .parent(&main)
@@ -747,7 +754,14 @@ pub fn sync_geometry(app: &AppHandle) {
         return;
     }
     let Some(main) = app.get_webview_window("main") else { return };
+    #[cfg(not(target_os = "linux"))]
     let (Ok(pos), Ok(size)) = (main.inner_position(), main.inner_size()) else { return };
+    // GTK's own numbers count the title bar in: ask the X server
+    #[cfg(target_os = "linux")]
+    let Some((pos, size)) = main_xid(&main).and_then(x11host::area).map(|(x, y, w, h)| (tauri::PhysicalPosition::new(x, y), tauri::PhysicalSize::new(w, h)))
+    else {
+        return;
+    };
     if let Some(w) = app.get_webview_window(OVERLAY) {
         let _ = w.set_position(pos);
         let _ = w.set_size(size);
@@ -806,6 +820,17 @@ mod win {
     }
 }
 
+/// The main window's X11 id; None under Wayland.
+#[cfg(target_os = "linux")]
+fn main_xid(main: &tauri::WebviewWindow) -> Option<u32> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    match main.window_handle().ok()?.as_raw() {
+        RawWindowHandle::Xlib(h) => u32::try_from(h.window).ok(),
+        RawWindowHandle::Xcb(h) => Some(h.window.get()),
+        _ => None,
+    }
+}
+
 /// Creates the child window on the UI thread (it must own it).
 async fn create_host(app: &AppHandle) -> Result<isize, String> {
     #[cfg(windows)]
@@ -824,17 +849,27 @@ async fn create_host(app: &AppHandle) -> Result<isize, String> {
         }
         Ok(h)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let main = app.get_webview_window("main").ok_or("sin ventana")?;
+        match main_xid(&main).map(x11host::create) {
+            Some(h) if h != 0 => Ok(h as isize),
+            _ => Err("no se pudo crear la ventana del vídeo".into()),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = app;
-        Err("solo en Windows".into())
+        Err("solo en Windows y Linux".into())
     }
 }
 
 fn place_host(host: isize, w: i32, h: i32) {
     #[cfg(windows)]
     win::place(host, w, h);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    x11host::place(host as u32, w.max(1) as u32, h.max(1) as u32);
+    #[cfg(not(any(windows, target_os = "linux")))]
     let _ = (host, w, h);
 }
 
@@ -846,6 +881,8 @@ fn destroy_host(app: &AppHandle, host: isize) {
     {
         let _ = app.run_on_main_thread(move || win::destroy(host));
     }
+    #[cfg(target_os = "linux")]
+    x11host::destroy(host as u32);
     #[cfg(not(windows))]
     let _ = app;
 }

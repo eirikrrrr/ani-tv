@@ -9,6 +9,8 @@ mod config;
 mod folders;
 mod player;
 mod room;
+#[cfg(target_os = "linux")]
+mod x11host;
 
 use anime_tv_core::discord::{Discord, Idle, Presence};
 use anime_tv_core::rank::{rank, Prefs, Ranked, Wanted};
