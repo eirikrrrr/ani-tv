@@ -48,8 +48,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "anime-tv"
-version = "0.1.0-alpha.20"
+name = "anytv"
+version = "0.1.0-alpha.21"
 dependencies = [
  "anime-tv-core",
  "getrandom 0.3.4",

@@ -50,7 +50,7 @@ fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(4))
         .timeout(Duration::from_secs(8))
-        .user_agent(concat!("AnimeTV/", env!("CARGO_PKG_VERSION"), " UPnP/1.0 DLNADOC/1.50"))
+        .user_agent(concat!("AnyTV/", env!("CARGO_PKG_VERSION"), " UPnP/1.0 DLNADOC/1.50"))
         .build()
         .expect("http client")
 }
@@ -63,7 +63,7 @@ pub async fn discover(wait: Duration) -> anyhow::Result<Vec<Renderer>> {
     for round in 0..2 {
         for st in SEARCH_TARGETS {
             let msg = format!(
-                "M-SEARCH * HTTP/1.1\r\nHOST: {SSDP_ADDR}\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: {st}\r\nUSER-AGENT: AnimeTV/1 UPnP/1.1\r\n\r\n"
+                "M-SEARCH * HTTP/1.1\r\nHOST: {SSDP_ADDR}\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: {st}\r\nUSER-AGENT: AnyTV/1 UPnP/1.1\r\n\r\n"
             );
             sock.send_to(msg.as_bytes(), target).await?;
         }

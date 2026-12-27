@@ -57,7 +57,7 @@ pub struct Idle {
 }
 
 /// Name shown next to the logo and on the small image.
-pub const APP_NAME: &str = "Anime TV";
+pub const APP_NAME: &str = "AnyTV";
 
 #[derive(Debug)]
 pub enum Error {
@@ -169,7 +169,7 @@ impl Discord {
         })
     }
 
-    /// The resting state: app logo, "Watching Anime TV" and a status line.
+    /// The resting state: app logo, "Watching AnyTV" and a status line.
     pub fn set_idle(&mut self, idle: &Idle) -> Result<(), Error> {
         self.with_retry(|c| {
             let text = field(&idle.text);
@@ -179,7 +179,7 @@ impl Discord {
             }
             let mut a = Activity::new()
                 .activity_type(ActivityType::Watching)
-                // the member list shows "Watching Anime TV"
+                // the member list shows "Watching AnyTV"
                 .status_display_type(StatusDisplayType::Name)
                 .details(text.as_str())
                 .assets(assets);
@@ -187,7 +187,7 @@ impl Discord {
                 a = a.timestamps(Timestamps::new().start(ms));
             }
             if let Some(url) = idle.app_url.as_deref() {
-                a = a.buttons(vec![Button::new(idle.button_text.as_deref().unwrap_or("Descargar Anime TV"), url)]);
+                a = a.buttons(vec![Button::new(idle.button_text.as_deref().unwrap_or("Descargar AnyTV"), url)]);
             }
             c.set_activity(a)
         })

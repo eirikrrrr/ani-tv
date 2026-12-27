@@ -272,5 +272,5 @@ export function formatBytes(n: number, locale?: string): string {
 }
 
 export function exportJson(rows: StatRow[]): string {
-  return JSON.stringify({ app: "anime-tv", version: 1, exportedAt: new Date().toISOString(), rows }, null, 2);
+  return JSON.stringify({ app: "anytv", version: 1, exportedAt: new Date().toISOString(), rows }, null, 2);
 }

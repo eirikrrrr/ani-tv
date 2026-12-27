@@ -220,7 +220,7 @@ export function SettingsView(props: {
       <Card
         id="discord"
         title="Discord"
-        text={t("Mientras navegas, tu perfil muestra el logo de Anime TV; al ver un episodio cambia a la portada de la serie y «Viendo …». Necesita Discord abierto en este equipo; no hace falta añadir la app a Juegos registrados.")}
+        text={t("Mientras navegas, tu perfil muestra el logo de AnyTV; al ver un episodio cambia a la portada de la serie y «Viendo …». Necesita Discord abierto en este equipo; no hace falta añadir la app a Juegos registrados.")}
       >
         <label className="flex items-center gap-3 text-[15px]">
           <input
@@ -258,14 +258,14 @@ export function SettingsView(props: {
         <details className="mt-5 text-[14px] text-muted">
           <summary className="cursor-pointer hover:text-text">{t("Avanzado: usar mi propia aplicación de Discord")}</summary>
           <p className="mt-2">
-            {t("Por defecto se usa la aplicación «Anime TV». Si creas la tuya en")}{" "}
+            {t("Por defecto se usa la aplicación «AnyTV». Si creas la tuya en")}{" "}
             <span className="text-text select-all">discord.com/developers/applications</span>{" "}
             {t("(su nombre e icono son los que se ven en tu perfil), pega aquí su Application ID y pulsa Conectar.")}
           </p>
           <input
             value={d.clientId}
             onChange={(e) => props.onDiscord({ ...d, clientId: e.target.value.replace(/\D/g, "") })}
-            placeholder={`${DEFAULT_CLIENT_ID} (Anime TV)`}
+            placeholder={`${DEFAULT_CLIENT_ID} (AnyTV)`}
             inputMode="numeric"
             className="mt-3 h-11 w-full rounded-2xl border border-line bg-panel-2 px-4 text-[15px] text-text outline-none focus:border-accent"
           />
@@ -294,7 +294,7 @@ export function SettingsView(props: {
 
       <Card title={t("Acerca de")}>
         <p className="text-[14.5px] text-muted">
-          Anime TV {__APP_VERSION__} · {t("catálogo e imágenes de AniList (anime) y Cinemeta (películas y series). La app no aloja ni distribuye contenido.")}
+          AnyTV {__APP_VERSION__} · {t("catálogo e imágenes de AniList (anime) y Cinemeta (películas y series). La app no aloja ni distribuye contenido.")}
         </p>
       </Card>
     </div>

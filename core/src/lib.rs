@@ -1,4 +1,4 @@
-//! Anime TV core: the parts of the app that do not need a window, so they can
+//! AnyTV core: the parts of the app that do not need a window, so they can
 //! be built and tested anywhere (CI, headless machines).
 //!
 //! - `discord`: Rich Presence ("Watching <series>").

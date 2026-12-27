@@ -1,4 +1,4 @@
-# Hoja de ruta de Anime TV
+# Hoja de ruta de AnyTV
 
 Estado al 26 de diciembre de 2026 · última versión: **0.1.0-alpha.20**
 
@@ -142,7 +142,7 @@ al firewall).
 
 **Problema:** quiero organizar lo que voy a ver y dejar episodios descargándose antes.
 **Propuesta:** biblioteca con listas como Spotify, con los colores, la tipografía y las
-formas de Anime TV.
+formas de AnyTV.
 
 **Fase A · Listas y cola (M):**
 - *Tu biblioteca* en la barra lateral: listas con portada en mosaico (4 portadas), fijar

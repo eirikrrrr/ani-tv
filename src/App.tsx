@@ -233,7 +233,7 @@ export default function App() {
     };
     if (!now) {
       discord
-        .setIdle({ text: t("Explorando el catálogo"), logoUrl: discord.LOGO_URL, startedAt: discord.OPENED_AT, appUrl: discord.APP_URL, buttonText: t("Descargar Anime TV") })
+        .setIdle({ text: t("Explorando el catálogo"), logoUrl: discord.LOGO_URL, startedAt: discord.OPENED_AT, appUrl: discord.APP_URL, buttonText: t("Descargar AnyTV") })
         .catch(fail);
       return;
     }

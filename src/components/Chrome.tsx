@@ -22,7 +22,7 @@ export function Logo() {
         <Tv size={17} strokeWidth={2.4} />
       </span>
       <span className="text-[17px] font-bold tracking-tight">
-        ANIME<span className="text-accent">TV</span>
+        ANY<span className="text-accent">TV</span>
       </span>
     </div>
   );

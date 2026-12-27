@@ -133,7 +133,7 @@ pub fn base_url(input: &str) -> Result<String, Error> {
 fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(TIMEOUT)
-        .user_agent(concat!("AnimeTV/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("AnyTV/", env!("CARGO_PKG_VERSION")))
         .build()
         .expect("http client")
 }

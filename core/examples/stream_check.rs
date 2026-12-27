@@ -12,7 +12,7 @@ use anime_tv_core::torrent::{Engine, EngineOptions};
 async fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let source = args.next().expect("usage: stream_check <magnet|url> [dir]");
-    let dir = args.next().unwrap_or_else(|| std::env::temp_dir().join("anime-tv-check").display().to_string());
+    let dir = args.next().unwrap_or_else(|| std::env::temp_dir().join("anytv-check").display().to_string());
 
     let t0 = Instant::now();
     // STATE_DIR=… keeps the DHT state and the .torrent cache (a second run

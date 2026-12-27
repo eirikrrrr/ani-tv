@@ -57,7 +57,7 @@ function mdTitle(x: Title): string {
       if (n.image) out.push(`![${t("Captura")}${n.time != null ? ` ${formatTime(n.time)}` : ""}](${shot(n)})`, "");
     }
   }
-  out.push("---", "", `*${tn(x.notes, "{n} nota", "{n} notas")} · Anime TV*`, "");
+  out.push("---", "", `*${tn(x.notes, "{n} nota", "{n} notas")} · AnyTV*`, "");
   return out.join("\n");
 }
 
@@ -117,7 +117,7 @@ ${shots ? `<button id="view" aria-pressed="false">${esc(t("Solo capturas"))}</bu
 <nav aria-label="${esc(t("Títulos"))}">${list.map((x) => `<a href="#t${x.id}">${x.cover ? `<img src="${COVER(x.id)}" alt="">` : "<i></i>"}<span>${esc(x.name)}<small>${x.notes}</small></span></a>`).join("")}</nav>
 <main>${list.map(siteTitle).join("\n")}<p id="none" hidden>${esc(t("Ninguna nota coincide con la búsqueda."))}</p></main>
 </div>
-<footer>${esc(t("Exportadas el {date}.", { date: day(Date.now()) }))} Anime TV</footer>
+<footer>${esc(t("Exportadas el {date}.", { date: day(Date.now()) }))} AnyTV</footer>
 <dialog id="box"><button data-go="-1" aria-label="${esc(t("Anterior"))}">‹</button><figure><img alt=""><figcaption></figcaption></figure><button data-go="1" aria-label="${esc(t("Siguiente"))}">›</button><button data-go="0" aria-label="${esc(t("Cerrar"))}">×</button></dialog>
 <script>${JS}</script>
 </body>
@@ -250,7 +250,7 @@ export function bundle(notes: Note[], kind: ExportKind) {
   return { texts, shots, covers };
 }
 
-export const exportName = () => `${t("Notas")} Anime TV ${new Date().toLocaleDateString("sv-SE")}`;
+export const exportName = () => `${t("Notas")} AnyTV ${new Date().toLocaleDateString("sv-SE")}`;
 
 /** Saves the notes inside the folder `dest`, or as the .zip `dest`. */
 export const exportNotes = (notes: Note[], kind: ExportKind, dest: string, zip: boolean) =>

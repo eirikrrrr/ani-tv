@@ -21,7 +21,7 @@ export type Presence = {
 
 export type DiscordStatus = "off" | "connecting" | "on" | "error";
 
-/** The Anime TV application in the Discord Developer Portal (public, not a
+/** The AnyTV application in the Discord Developer Portal (public, not a
  *  secret). Users can override it with their own in Settings → Discord. */
 export const DEFAULT_CLIENT_ID = "1575656237314609202";
 

@@ -75,7 +75,7 @@ export function StatsView(props: { onOpen: (mediaId: number) => void; notify: (t
     const blob = new Blob([exportJson(rows)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `anime-tv-stats-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `anytv-stats-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };

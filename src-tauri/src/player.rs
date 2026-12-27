@@ -66,7 +66,7 @@ pub struct EngineSettings {
     /// the user's folder for finished downloads; empty = see `library_dir`
     #[serde(default)]
     pub library_dir: Option<String>,
-    /// where clips are saved; empty = Videos/Anime TV/Clips
+    /// where clips are saved; empty = Videos/AnyTV/Clips
     #[serde(default)]
     pub clips_dir: Option<String>,
 }
@@ -77,11 +77,11 @@ fn chosen(d: &Option<String>) -> Option<PathBuf> {
 
 fn videos(app: &AppHandle) -> Result<PathBuf, String> {
     let p = app.path();
-    p.video_dir().or_else(|_| p.home_dir()).map(|d| d.join("Anime TV")).map_err(|e| e.to_string())
+    p.video_dir().or_else(|_| p.home_dir()).map(|d| d.join("AnyTV")).map_err(|e| e.to_string())
 }
 
 /// The user's folder: the one they chose, else the download folder they
-/// had chosen before this setting existed, else Videos/Anime TV.
+/// had chosen before this setting existed, else Videos/AnyTV.
 pub(crate) fn library_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
     chosen(&s.library_dir).or_else(|| chosen(&s.download_dir)).map_or_else(|| videos(app), Ok)
 }
@@ -321,9 +321,9 @@ fn ipc_path() -> String {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
     let tag = format!("{}-{:x}", std::process::id(), t & 0xffff_ffff);
     if cfg!(windows) {
-        format!(r"\\.\pipe\animetv-mpv-{tag}")
+        format!(r"\\.\pipe\anytv-mpv-{tag}")
     } else {
-        std::env::temp_dir().join(format!("animetv-mpv-{tag}.sock")).display().to_string()
+        std::env::temp_dir().join(format!("anytv-mpv-{tag}.sock")).display().to_string()
     }
 }
 
@@ -344,7 +344,7 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
     let ipc = ipc_path();
     let mut cmd = Command::new(mpv_path(&app));
     cmd.arg(format!("--input-ipc-server={ipc}"))
-        .arg(format!("--title={} — Anime TV", args.title))
+        .arg(format!("--title={} — AnyTV", args.title))
         .arg(format!("--force-media-title={}", args.title))
         .arg("--cache=yes")
         .arg("--demuxer-readahead-secs=60")
@@ -705,7 +705,7 @@ fn open_overlay(app: &AppHandle) -> Result<(), String> {
     }
     let main = app.get_webview_window("main").ok_or("sin ventana")?;
     let w = tauri::WebviewWindowBuilder::new(app, OVERLAY, tauri::WebviewUrl::App("index.html".into()))
-        .title("Anime TV")
+        .title("AnyTV")
         .decorations(false)
         .transparent(true)
         .shadow(false)

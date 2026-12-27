@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Anime TV — watch anime with friends" width="100%">
+  <img src="docs/assets/banner.png" alt="AnyTV — films, series and anime with friends" width="100%">
 </p>
 
 <p align="center">
@@ -14,18 +14,18 @@
 </p>
 
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="72" alt="Anime TV logo"><br>
+  <img src="src-tauri/icons/128x128@2x.png" width="72" alt="AnyTV logo"><br>
   <b>A desktop player for anime, films and series that shows your friends what you're watching.</b><br>
   Browse the catalogue, pick an episode in <i>your</i> language, stream it in seconds —<br>
   and your Discord profile switches to the series cover: <i>“Watching … · Episode 5”</i>.
 </p>
 
 <p align="center">
-  <img src="docs/assets/home.png" alt="Anime TV home screen" width="92%">
+  <img src="docs/assets/home.png" alt="AnyTV home screen" width="92%">
 </p>
 
 > [!NOTE]
-> Anime TV is in **alpha**. Catalogue, Discord, sources, addons and torrent streaming
+> AnyTV is in **alpha**. Catalogue, Discord, sources, addons and torrent streaming
 > work; expect rough edges. The interface is in **Spanish** for now (menu names below are
 > given as they appear in the app). Most screenshots use an invented catalogue; the title pages
 > below show real public data.
@@ -40,7 +40,7 @@
 | ⚡ **Streams in seconds** — the episode downloads in playback order and plays in the bundled **mpv**, right inside the app window, as soon as the start is buffered. Seek anywhere: those pieces come first. | <img src="docs/assets/player.png" alt="Buffering before playback" width="100%"> |
 | 🧩 **Stremio-compatible addons** — an in-app store, install by URL or `stremio://` link, one-click install dialog. Addons are queried by Kitsu / IMDb / MAL id automatically. | <img src="docs/assets/addon-modal.png" alt="Addon install dialog" width="100%"> |
 | 🎮 **Discord Rich Presence** — app logo while browsing; series cover, episode and elapsed time while watching. Works out of the box, no login. | <img src="docs/assets/details-light.png" alt="Series details, light theme" width="100%"> |
-| 🦊 **Animated cursor & motion** — chibi characters (or your own GIF) as the mouse pointer, sakura petals, smooth transitions. Dark and light themes. | <img src="docs/assets/settings.png" alt="Animated cursor settings" width="100%"> |
+| 🦊 **Animated cursor & motion** — chibi characters (or your own GIF) as the mouse pointer, sakura petals, smooth transitions. Dark and light modes, ready-made themes, or your own colours. Settings live in a `settings.json` you can open and edit. | <img src="docs/assets/settings.png" alt="Animated cursor settings" width="100%"> |
 
 <p align="center">
   <img src="docs/assets/addons.png" alt="Addon store" width="62%">
@@ -70,8 +70,8 @@ belong to their owners.
 ## 📥 Download
 
 1. Go to **[Releases](https://github.com/eirikrrrr/ani-tv/releases)** and download the latest:
-   - `Anime.TV_…_x64-setup.exe` — installer (recommended), or `.msi`
-   - `anime-tv-…-windows-x64-portable.zip` — no install: unzip and run `anime-tv.exe`
+   - `AnyTV_…_x64-setup.exe` — installer (recommended), or `.msi`
+   - `anytv-…-windows-x64-portable.zip` — no install: unzip and run `anytv.exe`
 2. Windows 10/11 already include WebView2. The builds are not code-signed yet, so
    SmartScreen may warn: *More info → Run anyway*.
 
@@ -177,7 +177,7 @@ src/         React + TypeScript + Tailwind UI
 
 ## ⚖️ About content
 
-Anime TV is a player. It does **not** host, index or distribute any video, and it ships
+AnyTV is a player. It does **not** host, index or distribute any video, and it ships
 with no sources or content addons — each user adds their own. Use only content you have
 the right to watch; downloading or sharing licensed anime without permission may be
 illegal where you live.
@@ -189,7 +189,7 @@ illegal where you live.
   source: <https://github.com/mpv-player/mpv>
 - [librqbit](https://github.com/ikatson/rqbit) (Apache-2.0) — torrent engine
 - [AniList](https://anilist.co) API — catalogue and artwork · [ani.zip](https://api.ani.zip) — id mappings
-- The [Stremio addon protocol](https://github.com/Stremio/stremio-addon-sdk) — Anime TV is
+- The [Stremio addon protocol](https://github.com/Stremio/stremio-addon-sdk) — AnyTV is
   not affiliated with Stremio or Discord
 - Fonts: Outfit, Noto Sans JP, Dela Gothic One (SIL Open Font License)
 

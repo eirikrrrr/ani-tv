@@ -106,7 +106,7 @@ export function AddonModal(props: {
 
           {!streams && (
             <p className="mt-5 rounded-2xl bg-panel-2 px-4 py-3 text-[14px] text-muted">
-              {t("Este addon no ofrece streams. Por ahora Anime TV usa los addons para encontrar episodios, así que no aportaría nada.")}
+              {t("Este addon no ofrece streams. Por ahora AnyTV usa los addons para encontrar episodios, así que no aportaría nada.")}
             </p>
           )}
           {hints.configurationRequired && (

@@ -77,9 +77,9 @@ jobs:
           Copy-Item src-tauri/target/release/bundle/nsis/*.exe release/
           Copy-Item src-tauri/target/release/bundle/msi/*.msi release/
           New-Item -ItemType Directory -Force portable | Out-Null
-          Copy-Item src-tauri/target/release/anime-tv.exe portable/
+          Copy-Item src-tauri/target/release/anytv.exe portable/
           Copy-Item -Recurse src-tauri/mpv portable/mpv
-          Compress-Archive -Path portable/* -DestinationPath "release/anime-tv-$v-windows-x64-portable.zip"
+          Compress-Archive -Path portable/* -DestinationPath "release/anytv-$v-windows-x64-portable.zip"
           Get-ChildItem release -File |
             ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
             Set-Content -Encoding ascii release/SHA256SUMS.txt
@@ -95,7 +95,7 @@ jobs:
           channel=$(echo "$GITHUB_REF_NAME" | sed -nE 's/^v[0-9.]+-(alpha|beta|rc).*/\1/p')
           if [ -n "$channel" ]; then
             gh release create "$GITHUB_REF_NAME" release/* --prerelease \
-              --title "Anime TV $GITHUB_REF_NAME ($channel)" "${args[@]}"
+              --title "AnyTV $GITHUB_REF_NAME ($channel)" "${args[@]}"
           else
-            gh release create "$GITHUB_REF_NAME" release/* --latest --title "Anime TV $GITHUB_REF_NAME" "${args[@]}"
+            gh release create "$GITHUB_REF_NAME" release/* --latest --title "AnyTV $GITHUB_REF_NAME" "${args[@]}"
           fi

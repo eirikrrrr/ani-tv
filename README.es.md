@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Anime TV — mira anime con tus amigos" width="100%">
+  <img src="docs/assets/banner.png" alt="AnyTV — películas, series y anime con tus amigos" width="100%">
 </p>
 
 <p align="center">
@@ -14,18 +14,18 @@
 </p>
 
 <p align="center">
-  <img src="src-tauri/icons/128x128@2x.png" width="72" alt="Logo de Anime TV"><br>
+  <img src="src-tauri/icons/128x128@2x.png" width="72" alt="Logo de AnyTV"><br>
   <b>Un reproductor de escritorio de anime, películas y series que enseña a tus amigos lo que estás viendo.</b><br>
   Explora el catálogo, elige un episodio en <i>tu</i> idioma, empieza a verlo en segundos —<br>
   y tu perfil de Discord cambia a la portada de la serie: <i>«Viendo … · Episodio 5»</i>.
 </p>
 
 <p align="center">
-  <img src="docs/assets/home.png" alt="Pantalla de inicio de Anime TV" width="92%">
+  <img src="docs/assets/home.png" alt="Pantalla de inicio de AnyTV" width="92%">
 </p>
 
 > [!NOTE]
-> Anime TV está en **alpha**. El catálogo, Discord, las fuentes, los addons y el streaming
+> AnyTV está en **alpha**. El catálogo, Discord, las fuentes, los addons y el streaming
 > por torrent funcionan; puede haber detalles por pulir. Casi todas las capturas usan un catálogo
 > inventado; las fichas de más abajo muestran datos públicos reales.
 
@@ -39,7 +39,7 @@
 | ⚡ **Empieza en segundos** — el episodio se descarga en orden de reproducción y se reproduce con **mpv** (incluido) dentro de la propia ventana en cuanto hay búfer. Salta a cualquier punto: esas partes se descargan primero. | <img src="docs/assets/player.png" alt="Cargando antes de reproducir" width="100%"> |
 | 🧩 **Addons compatibles con Stremio** — tienda dentro de la app, instalación por URL o enlace `stremio://` y modal para instalar con un clic. Los addons se consultan por id de Kitsu / IMDb / MAL automáticamente. | <img src="docs/assets/addon-modal.png" alt="Modal de instalación de un addon" width="100%"> |
 | 🎮 **Discord Rich Presence** — el logo de la app mientras navegas; la portada, el episodio y el tiempo mientras ves. Funciona sin configurar nada y sin iniciar sesión. | <img src="docs/assets/details-light.png" alt="Ficha de una serie, tema claro" width="100%"> |
-| 🦊 **Cursor animado y movimiento** — personajes chibi (o tu propio GIF) como puntero, pétalos de sakura y transiciones suaves. Tema oscuro y claro. | <img src="docs/assets/settings.png" alt="Ajustes del cursor animado" width="100%"> |
+| 🦊 **Cursor animado y movimiento** — personajes chibi (o tu propio GIF) como puntero, pétalos de sakura y transiciones suaves. Modo oscuro y claro, temas listos o tus propios colores. Los ajustes están en un `settings.json` que puedes abrir y editar. | <img src="docs/assets/settings.png" alt="Ajustes del cursor animado" width="100%"> |
 
 <p align="center">
   <img src="docs/assets/addons.png" alt="Tienda de addons" width="62%">
@@ -69,8 +69,8 @@ son de sus propietarios.
 ## 📥 Descarga
 
 1. Entra en **[Releases](https://github.com/eirikrrrr/ani-tv/releases)** y descarga la última:
-   - `Anime.TV_…_x64-setup.exe` — instalador (recomendado), o el `.msi`
-   - `anime-tv-…-windows-x64-portable.zip` — sin instalar: descomprime y abre `anime-tv.exe`
+   - `AnyTV_…_x64-setup.exe` — instalador (recomendado), o el `.msi`
+   - `anytv-…-windows-x64-portable.zip` — sin instalar: descomprime y abre `anytv.exe`
 2. Windows 10/11 ya traen WebView2. Los ejecutables aún no están firmados, así que
    SmartScreen puede avisar: *Más información → Ejecutar de todas formas*.
 
@@ -175,7 +175,7 @@ src/         interfaz en React + TypeScript + Tailwind
 
 ## ⚖️ Sobre el contenido
 
-Anime TV es un reproductor. **No** aloja, indexa ni distribuye vídeo, y no trae fuentes ni
+AnyTV es un reproductor. **No** aloja, indexa ni distribuye vídeo, y no trae fuentes ni
 addons de contenido: cada usuario añade los suyos. Usa solo contenido que tengas derecho a
 ver; descargar o compartir anime con licencia sin permiso puede ser ilegal en tu país.
 
@@ -186,7 +186,7 @@ ver; descargar o compartir anime con licencia sin permiso puede ser ilegal en tu
   código fuente: <https://github.com/mpv-player/mpv>
 - [librqbit](https://github.com/ikatson/rqbit) (Apache-2.0) — motor torrent
 - API de [AniList](https://anilist.co) — catálogo e imágenes · [ani.zip](https://api.ani.zip) — correspondencia de ids
-- El [protocolo de addons de Stremio](https://github.com/Stremio/stremio-addon-sdk) — Anime TV
+- El [protocolo de addons de Stremio](https://github.com/Stremio/stremio-addon-sdk) — AnyTV
   no está afiliado a Stremio ni a Discord
 - Fuentes tipográficas: Outfit, Noto Sans JP, Dela Gothic One (SIL Open Font License)
 

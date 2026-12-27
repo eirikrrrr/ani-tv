@@ -1,6 +1,6 @@
 // Library: playlists and the play queue, laid out like a music app (cover
 // mosaic, big gradient header, numbered episode rows, an "up next" panel)
-// in Anime TV's own colours and type.
+// in AnyTV's own colours and type.
 
 import {
   Check, GripVertical, ListPlus, ListVideo, MoreHorizontal, Pencil, Pin, PinOff, Play, Plus, Shuffle, SkipForward, Trash2, X, HardDriveDownload,

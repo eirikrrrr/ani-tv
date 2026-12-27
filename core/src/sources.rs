@@ -176,7 +176,7 @@ pub fn request_url(kind: &SourceKind, query: &str, what: Kind) -> Result<url::Ur
 fn client() -> reqwest::Client {
     reqwest::Client::builder()
         .timeout(TIMEOUT)
-        .user_agent(concat!("AnimeTV/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("AnyTV/", env!("CARGO_PKG_VERSION")))
         .build()
         .expect("http client")
 }

@@ -1,4 +1,4 @@
-# Anime TV — landing page
+# AnyTV — landing page
 
 Static site (no build step), deployed by Cloudflare Pages:
 
@@ -18,7 +18,7 @@ Static site (no build step), deployed by Cloudflare Pages:
   indexers or release-group names on this page; release names in screenshots are blurred.
 - Download buttons are filled from the GitHub API with the latest release (pre-releases
   included) and fall back to the Releases page.
-- `img/mascot.svg` is the original Anime TV kitsune mascot (hand-written SVG).
+- `img/mascot.svg` is the original AnyTV kitsune mascot (hand-written SVG).
 - Fonts are self-hosted (SIL OFL 1.1, licence beside each): Outfit (text, same as the app),
   Dela Gothic One (big Japanese/numbers), M PLUS Rounded 1c (small Japanese labels).
 - App screenshots show real AniList covers; covers and titles belong to their owners

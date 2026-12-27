@@ -65,7 +65,7 @@ pub async fn probe(url: &str) -> anyhow::Result<Link> {
     let client = reqwest::Client::builder()
         .connect_timeout(std::time::Duration::from_secs(15))
         .read_timeout(std::time::Duration::from_secs(30))
-        .user_agent(concat!("AnimeTV/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("AnyTV/", env!("CARGO_PKG_VERSION")))
         .build()?;
     let mut r = client.get(url).send().await.map_err(|e| anyhow::anyhow!("no se pudo descargar el enlace: {e}"))?;
     if !r.status().is_success() {

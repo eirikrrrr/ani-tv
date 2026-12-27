@@ -62,9 +62,9 @@ export type DownloadSettings = {
   consent: string | null;
   /** download queue: episodes downloading at once */
   offlineAtOnce: number;
-  /** the user's folder: finished downloads go there; empty = Videos/Anime TV */
+  /** the user's folder: finished downloads go there; empty = Videos/AnyTV */
   libraryDir: string;
-  /** empty = Videos/Anime TV/Clips */
+  /** empty = Videos/AnyTV/Clips */
   clipsDir: string;
 };
 export const DEFAULT_DOWNLOADS: DownloadSettings = {

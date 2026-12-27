@@ -1,7 +1,7 @@
 [package]
-name = "anime-tv"
-version = "0.1.0-alpha.20"
-description = "Anime TV: escritorio para ver anime con estado en Discord"
+name = "anytv"
+version = "0.1.0-alpha.21"
+description = "AnyTV: anime, films and series on the desktop, with Discord status"
 edition = "2021"
 
 [lib]
