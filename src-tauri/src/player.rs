@@ -367,12 +367,18 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
             .arg("--input-default-bindings=no")
             .arg("--input-vo-keyboard=no")
             .arg("--input-cursor=no")
-            .arg("--cursor-autohide=always")
-            .arg("--background-color=#000000");
+            .arg("--cursor-autohide=always");
+        // black is the default; mpv before 0.38 (Ubuntu 24.04) stops at this
+        // option, and on Linux mpv is the system's
+        #[cfg(windows)]
+        cmd.arg("--background-color=#000000");
         // the host is an X11 window: mpv must not pick Wayland. An empty or
         // missing name would still find the default socket.
         #[cfg(target_os = "linux")]
-        cmd.env("WAYLAND_DISPLAY", "none").env("XDG_SESSION_TYPE", "x11");
+        cmd.env("WAYLAND_DISPLAY", "none")
+            .env("XDG_SESSION_TYPE", "x11")
+            // without OpenGL mpv would end in SDL, which opens its own window
+            .arg("--vo=gpu,gpu-next,x11");
     } else {
         cmd.arg("--force-window=immediate").arg("--keep-open=no");
     }
