@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "category": "Video",
+    "shortDescription": "Films, series and anime on the desktop",
+    "linux": {
+      "deb": { "depends": ["mpv"] },
+      "rpm": { "depends": ["mpv"] }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+# Builds the Linux app (.deb, .rpm, .AppImage and a .tar.gz with the program)
+# for x86_64 and arm64. Run it from the Actions tab; pushes to the
+# linux-packages branch build too. Download the result from "Artifacts".
+# Built on Ubuntu 22.04: the packages need that glibc (2.35) or newer.
+# mpv comes from the system: .deb and .rpm install it, the others need it.
+name: Linux build
+
+on:
+  push:
+    branches: [linux-packages]
+  workflow_dispatch:
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-22.04 }
+          - { arch: arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xdg-utils file
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            src-tauri -> target
+
+      - run: npm ci
+
+      - name: Test the core
+        run: cargo test -p anime-tv-core
+
+      - name: Build the packages
+        run: npm run tauri build -- --bundles deb,rpm,appimage
+
+      - name: Collect the build
+        run: |
+          mkdir build
+          cp src-tauri/target/release/bundle/{deb/*.deb,rpm/*.rpm,appimage/*.AppImage} build/
+          tar -czf build/anytv-linux-${{ matrix.arch }}.tar.gz -C src-tauri/target/release anytv
+          ls -lh build
+          dpkg-deb -I build/*.deb
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anytv-linux-${{ matrix.arch }}
+          path: build/*
+          if-no-files-found: error
