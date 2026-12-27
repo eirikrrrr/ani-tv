@@ -326,7 +326,7 @@ export const EN: Record<string, string> = {
   "7 días": "7 days",
   "30 días": "30 days",
   "12 meses": "12 months",
-  "Todo": "All time",
+  "Todo": "All",
   "Compartido": "Shared",
   "Tiempo visto": "Time watched",
   "proporción {r}×": "ratio {r}×",
