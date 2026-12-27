@@ -137,6 +137,10 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     if std::env::var_os("GDK_BACKEND").is_none() && std::env::var_os("DISPLAY").is_some() {
         std::env::set_var("GDK_BACKEND", "x11");
+        // under X11 the window stays black on some graphics (VMware)
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())

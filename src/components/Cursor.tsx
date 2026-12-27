@@ -142,6 +142,10 @@ export function CursorPreview(props: { kind?: BuiltinCursor; image?: string; siz
 const CLICKABLE = "a, button, [role=button], select, summary, label, input[type=checkbox], input[type=radio], article, [data-clickable]";
 const TEXTUAL = "input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, [contenteditable=true]";
 
+/** On Linux the character goes beside the system's own pointer: a drawn one
+ *  trails behind the mouse when WebKitGTK paints slowly (virtual machines). */
+const SYSTEM_POINTER = /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
+
 export function AnimeCursor(props: { kind: CursorKind; size: CursorSize; image?: string | null }) {
   const root = useRef<HTMLDivElement>(null);
   const fx = useRef<HTMLDivElement>(null);
@@ -155,7 +159,7 @@ export function AnimeCursor(props: { kind: CursorKind; size: CursorSize; image?:
     if (!fine) return;
     const el = root.current!;
     const html = document.documentElement;
-    html.dataset.cursor = "on";
+    html.dataset.cursor = SYSTEM_POINTER ? "beside" : "on";
 
     let x = -100;
     let y = -100;
@@ -234,9 +238,11 @@ export function AnimeCursor(props: { kind: CursorKind; size: CursorSize; image?:
     <>
       <div ref={fx} className="pointer-events-none fixed inset-0 z-[9998]" aria-hidden />
       <div ref={root} className="ac ac-live gone" aria-hidden>
-        <svg className="ac-tip" width="16" height="20" viewBox="0 0 16 20">
-          <path d="M1 1 L1 15.5 L5 11.8 L7.8 18 L10.6 16.7 L7.9 10.7 L13 10.5 Z" fill="var(--atv-accent)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-        </svg>
+        {!SYSTEM_POINTER && (
+          <svg className="ac-tip" width="16" height="20" viewBox="0 0 16 20">
+            <path d="M1 1 L1 15.5 L5 11.8 L7.8 18 L10.6 16.7 L7.9 10.7 L13 10.5 Z" fill="var(--atv-accent)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
+          </svg>
+        )}
         <span className="ac-char" style={{ width: px, height: px }}>
           <Figure kind={builtin} image={custom ? props.image : null} />
         </span>
