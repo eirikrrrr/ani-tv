@@ -16,6 +16,7 @@ import { ClipsView } from "./components/ClipsView";
 import { DownloadDialog } from "./components/DownloadDialog";
 import { useClipKeeper } from "./clips";
 import { pickFolder, useFolders } from "./folders";
+import { applyColors, DEFAULT_COLORS, normalizeColors, type Colors } from "./theme";
 import { StatsView } from "./components/StatsView";
 import { AddMenu, LibraryNav, PlaylistView, QueuePanel, type EpisodeRef } from "./components/Library";
 import { useLibrary } from "./library";
@@ -66,6 +67,8 @@ function SectionTabs(props: { value: Section; onChange: (s: Section) => void }) 
 
 export default function App() {
   const [theme, setTheme] = useStored<Theme>("theme", "dark");
+  const [storedColors, setColors] = useStored<Colors>("colors", DEFAULT_COLORS);
+  const colors = useMemo(() => normalizeColors(storedColors), [storedColors]);
   const [section, setSection] = useStored<Section>("section", "all");
   const [category, setCategory] = useStored("category", "popular");
   const [favorites, setFavorites] = useStored<Saved[]>("favorites", []);
@@ -122,7 +125,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    applyColors(theme, colors);
+  }, [theme, colors]);
   useEffect(() => {
     document.documentElement.dataset.fx = look.effects ? "on" : "off";
   }, [look.effects]);
@@ -619,6 +623,9 @@ export default function App() {
         <SettingsView
           theme={theme}
           onTheme={setTheme}
+          colors={colors}
+          onColors={setColors}
+          notify={notify}
           discord={dsettings}
           onDiscord={setDsettings}
           status={dstatus}

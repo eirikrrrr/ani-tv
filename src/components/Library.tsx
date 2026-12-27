@@ -165,7 +165,7 @@ export function PlaylistView(props: {
           onClick={() => props.onPlay(p.items, 0)}
           disabled={p.items.length === 0}
           title={t("Reproducir")}
-          className="grid size-14 place-items-center rounded-full bg-accent text-white shadow-[0_10px_28px_rgb(229_22_42/0.4)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
+          className="grid size-14 place-items-center rounded-full bg-accent text-white shadow-[0_10px_28px_color-mix(in_srgb,var(--atv-accent)_4%,transparent)] transition-transform hover:scale-105 active:scale-95 disabled:opacity-40"
         >
           <Play size={24} fill="currentColor" className="ml-0.5" />
         </button>

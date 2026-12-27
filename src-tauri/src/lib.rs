@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 mod cast;
 mod clips;
+mod config;
 mod folders;
 mod player;
 mod room;
@@ -165,6 +166,10 @@ pub fn run() {
             clips::clip_files,
             clips::clip_delete,
             clips::clip_rename,
+            config::config_path,
+            config::config_read,
+            config::config_write,
+            config::config_open,
             folders::folders,
             folders::folder_open,
             folders::library_place,

@@ -517,7 +517,7 @@ function PillButton(props: { onClick: () => void; children: ReactNode; icon?: Re
     <button
       onClick={props.onClick}
       className={`flex h-11 items-center gap-2 rounded-full px-5 text-[15px] font-medium transition-[transform,background-color] hover:scale-[1.03] active:scale-[0.98] ${
-        props.accent ? "bg-accent text-white shadow-[0_8px_24px_rgb(229_22_42/0.35)]" : "bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
+        props.accent ? "bg-accent text-white shadow-[0_8px_24px_color-mix(in_srgb,var(--atv-accent)_35%,transparent)]" : "bg-white/10 text-white backdrop-blur-md hover:bg-white/20"
       }`}
     >
       {props.icon}

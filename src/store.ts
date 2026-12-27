@@ -17,6 +17,8 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, value: unknown) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    // settings.json follows (config.ts)
+    window.dispatchEvent(new Event("atv-stored"));
   } catch {
     /* storage unavailable: keep it in memory only */
   }

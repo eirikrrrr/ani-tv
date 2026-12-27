@@ -1,4 +1,4 @@
-import { ImagePlus, Languages, Moon, Sun, X } from "lucide-react";
+import { ImagePlus, Languages, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { DEFAULT_CLIENT_ID, inTauri, type DiscordStatus } from "../discord";
@@ -9,6 +9,9 @@ import { deleteImage, putImage } from "../cursorStore";
 import { newId } from "../sources";
 import { LanguagePrefs, SourcesList } from "./SourcesSettings";
 import { lang, setLang, t } from "../i18n";
+import type { Colors } from "../theme";
+import { Appearance } from "./Appearance";
+import { ConfigFile } from "./ConfigFile";
 
 function Card(props: { title: string; text?: string; children: ReactNode; id?: string }) {
   return (
@@ -40,6 +43,9 @@ export function SettingsView(props: {
   onSources: (s: Source[]) => void;
   prefs: Prefs;
   onPrefs: (p: Prefs) => void;
+  colors: Colors;
+  onColors: (c: Colors) => void;
+  notify: (text: string) => void;
   look: Look;
   onLook: (l: Look) => void;
   playback: Playback;
@@ -78,16 +84,6 @@ export function SettingsView(props: {
     if (look.cursor === `custom:${id}`) props.onLook({ ...look, cursor: "system" });
   };
   const d = props.discord;
-  const seg = (th: Theme, label: string, icon: ReactNode) => (
-    <button
-      onClick={() => props.onTheme(th)}
-      className={`flex h-11 items-center gap-2 rounded-full px-5 text-[15px] ${
-        props.theme === th ? "bg-accent text-white" : "hover:bg-panel-2"
-      }`}
-    >
-      {icon} {label}
-    </button>
-  );
   return (
     <div className="fade-in flex max-w-[820px] flex-col gap-5">
       <h1 className="text-[26px] font-medium">{t("Ajustes")}</h1>
@@ -111,20 +107,8 @@ export function SettingsView(props: {
         </div>
       </Card>
 
-      <Card title={t("Apariencia")}>
-        <div className="flex w-fit gap-1 rounded-full bg-panel-2/60 p-1">
-          {seg("dark", t("Oscuro"), <Moon size={16} />)}
-          {seg("light", t("Claro"), <Sun size={16} />)}
-        </div>
-        <label className="mt-5 flex items-center gap-3 text-[15px]">
-          <input
-            type="checkbox"
-            checked={look.effects}
-            onChange={(e) => props.onLook({ ...look, effects: e.target.checked })}
-            className="size-5 accent-[var(--atv-accent)]"
-          />
-          {t("Efectos visuales (pétalos de sakura, zoom en la portada)")}
-        </label>
+      <Card id="appearance" title={t("Apariencia")} text={t("Elige un tema o pon tus propios colores. El modo oscuro y el claro guardan cada uno los suyos.")}>
+        <Appearance theme={props.theme} onTheme={props.onTheme} colors={props.colors} onColors={props.onColors} look={look} onLook={props.onLook} notify={props.notify} />
       </Card>
 
       <Card title={t("Reproducción")} text={t("Cada episodio sigue donde lo dejaste: la posición se guarda solo en este equipo.")}>
@@ -302,6 +286,10 @@ export function SettingsView(props: {
         text={t("Indexadores Torznab (Prowlarr, Jackett) o feeds RSS donde la app busca los episodios. Se guardan solo en este equipo.")}
       >
         <SourcesList sources={props.sources} onChange={props.onSources} />
+      </Card>
+
+      <Card id="config" title={t("Archivo de configuración")} text={t("Tus ajustes también están en un archivo de texto: cópialo para llevarlos a otro equipo o edítalo a mano. Las notas, los clips y el historial no van en él.")}>
+        <ConfigFile notify={props.notify} />
       </Card>
 
       <Card title={t("Acerca de")}>

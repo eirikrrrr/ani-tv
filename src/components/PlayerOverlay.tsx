@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import * as player from "../player";
 import type { MpvEvent, PlayerAction, PlayerInfo, Stats } from "../player";
 import { t } from "../i18n";
+import { applyAccent, storedLook } from "../theme";
 
 type Track = { id: number; type: "video" | "audio" | "sub"; lang?: string; title?: string; selected?: boolean; codec?: string; external?: boolean };
 
@@ -222,6 +223,8 @@ export default function PlayerOverlay() {
   useEffect(() => {
     document.documentElement.classList.add("overlay");
     document.documentElement.dataset.theme = "dark";
+    const { mode, colors } = storedLook();
+    applyAccent(mode, colors);
     // the app's "effects" switch (Settings → look), shared through localStorage
     try {
       const look = JSON.parse(localStorage.getItem("atv.look") ?? "{}");
@@ -898,7 +901,7 @@ function Seekbar(props: {
           />
         ))}
       <div
-        className={`absolute size-3.5 -translate-x-1/2 rounded-full bg-accent shadow-[0_0_0_4px_rgb(229_22_42/0.25)] transition-transform ${
+        className={`absolute size-3.5 -translate-x-1/2 rounded-full bg-accent shadow-[0_0_0_4px_color-mix(in_srgb,var(--atv-accent)_25%,transparent)] transition-transform ${
           drag != null ? "scale-110" : "scale-0 group-hover:scale-100"
         }`}
         style={{ left: `${played * 100}%` }}

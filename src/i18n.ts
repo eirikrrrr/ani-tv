@@ -60,6 +60,7 @@ const ERR_PATTERNS: [RegExp, string][] = [
   [/^no se pudo guardar el clip: (.+)$/, "could not save the clip: $1"],
   [/^no se pudo mover a tu carpeta: (.+)$/, "could not move it to your folder: $1"],
   [/^no se pudieron guardar las notas: (.+)$/, "could not save the notes: $1"],
+  [/^no se pudo (guardar|leer) la configuración: (.+)$/, "could not save or read the settings file: $2"],
   [/^torrent (\d+) no encontrado$/, "torrent $1 not found"],
   [/^URL no válida: (.+)$/, "invalid URL: $1"],
   [/^respuesta no válida: (.+)$/, "invalid answer: $1"],
