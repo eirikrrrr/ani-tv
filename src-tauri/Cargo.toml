@@ -1,6 +1,6 @@
 [package]
 name = "anytv"
-version = "0.1.0-alpha.21"
+version = "0.1.0-alpha.22"
 description = "AnyTV: anime, films and series on the desktop, with Discord status"
 edition = "2021"
 

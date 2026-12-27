@@ -1,13 +1,16 @@
 # Builds the Linux app (.deb, .rpm, .AppImage and a .tar.gz with the program)
-# for x86_64 and arm64. Run it from the Actions tab; pushes to the
-# linux-packages and linux-player branches build too. Download the result from "Artifacts".
+# for x86_64 and arm64 on every push to main (and on demand from the Actions
+# tab). Download the result from the run's "Artifacts" section.
 # Built on Ubuntu 22.04: the packages need that glibc (2.35) or newer.
 # mpv comes from the system: .deb and .rpm install it, the others need it.
 name: Linux build
 
 on:
   push:
-    branches: [linux-packages, linux-player]
+    branches: [main]
+    paths-ignore: ["site/**", "wrangler.jsonc"]
+  pull_request:
+    paths-ignore: ["site/**", "wrangler.jsonc"]
   workflow_dispatch:
 
 concurrency:

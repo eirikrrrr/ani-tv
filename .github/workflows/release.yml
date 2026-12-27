@@ -1,8 +1,8 @@
 # Publishes a GitHub release when a version tag is pushed:
 #   git tag v0.1.0-alpha.1 && git push origin v0.1.0-alpha.1
-# Builds the Windows app and attaches the installers, a portable exe and their
-# SHA-256 sums. Nothing is published if the build fails or the tag does not
-# match the app version.
+# Builds the Windows and Linux apps and attaches the installers, packages,
+# portable versions and their SHA-256 sums. Nothing is published if a build
+# fails or the tag does not match the app version.
 #
 # A tag with a suffix (v0.2.0-alpha.3, -beta.1, -rc.1) is published as a
 # *pre-release*; a plain vX.Y.Z is a stable release. The MSI cannot carry a
@@ -80,10 +80,84 @@ jobs:
           Copy-Item src-tauri/target/release/anytv.exe portable/
           Copy-Item -Recurse src-tauri/mpv portable/mpv
           Compress-Archive -Path portable/* -DestinationPath "release/anytv-$v-windows-x64-portable.zip"
-          Get-ChildItem release -File |
-            ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
-            Set-Content -Encoding ascii release/SHA256SUMS.txt
           Get-ChildItem release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release/*
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-22.04 }
+          - { arch: arm64, os: ubuntu-22.04-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xdg-utils file
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            src-tauri -> target
+
+      - run: npm ci
+
+      - name: Test the core
+        run: cargo test -p anime-tv-core
+
+      - name: Build the packages
+        run: npm run tauri build -- --bundles deb,rpm,appimage
+
+      - name: Collect the release files
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          mkdir release
+          cp src-tauri/target/release/bundle/{deb/*.deb,rpm/*.rpm,appimage/*.AppImage} release/
+          tar -czf "release/anytv-$v-linux-${{ matrix.arch }}.tar.gz" -C src-tauri/target/release anytv
+          ls -lh release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd release
+          sha256sum * > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt
 
       - name: Publish the release
         shell: bash

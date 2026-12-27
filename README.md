@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/eirikrrrr/ani-tv/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/eirikrrrr/ani-tv?include_prereleases&label=release&color=e5162a&style=for-the-badge"></a>
   <a href="https://github.com/eirikrrrr/ani-tv/actions/workflows/windows.yml"><img alt="Windows build" src="https://img.shields.io/github/actions/workflow/status/eirikrrrr/ani-tv/windows.yml?branch=main&label=windows%20build&style=for-the-badge"></a>
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows-111?style=for-the-badge&logo=windows">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-111?style=for-the-badge">
   <img alt="Built with Tauri" src="https://img.shields.io/badge/Tauri%202-Rust%20%2B%20React-111?style=for-the-badge&logo=tauri">
 </p>
 
@@ -74,6 +74,9 @@ belong to their owners.
 1. Go to **[Releases](https://github.com/eirikrrrr/ani-tv/releases)** and download the latest:
    - `AnyTV_…_x64-setup.exe` — installer (recommended), or `.msi`
    - `anytv-…-windows-x64-portable.zip` — no install: unzip and run `anytv.exe`
+   - **Linux** (x86_64 and arm64): `.deb`, `.rpm`, `.AppImage` or `.tar.gz`. On Debian / Ubuntu:
+     `sudo apt install ./AnyTV_*.deb`, which installs mpv too; with the last two, install the
+     `mpv` package yourself. Needs a 2022 or newer distribution
 2. Windows 10/11 already include WebView2. The builds are not code-signed yet, so
    SmartScreen may warn: *More info → Run anyway*.
 
@@ -153,7 +156,7 @@ store. Only the official Stremio catalogue is included; you can add others by UR
 - [x] **alpha.21** — download queue from each title's page, with finished files tidily named in your own folder
 - [x] **alpha.21** — export notes as an offline website, Markdown or a .zip
 - [x] **alpha.21** — colour themes and your own colours; a settings file you can open and edit
-- [ ] Linux packages: .deb, .rpm, .AppImage, .tar.gz (x86_64 and arm64) — *in progress*, then the embedded player on Linux
+- [x] **alpha.22** — Linux: .deb, .rpm, .AppImage and .tar.gz (x86_64 and arm64), with the player inside the window
 - [ ] Android TV app (.apk) — *being studied*
 - [ ] Chromecast and browser guests in rooms (ffmpeg) · rooms over the internet
 - [ ] AniList / MAL progress sync, new-episode notifications
@@ -179,7 +182,7 @@ core/        anime-tv-core — window-less, testable Rust: Discord IPC, release 
              sources (Torznab/RSS/Stremio addons), ranking, torrent streaming engine
 src-tauri/   the Tauri app: commands the UI calls, mpv launcher
 src/         React + TypeScript + Tailwind UI
-.github/     Windows build on every push to main; a vX.Y.Z-alpha.N tag publishes a pre-release
+.github/     Windows and Linux builds on every push to main; a vX.Y.Z-alpha.N tag publishes a pre-release
 ```
 
 ## ⚖️ About content
