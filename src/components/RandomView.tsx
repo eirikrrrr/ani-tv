@@ -155,7 +155,9 @@ export function RandomView(props: {
     const t0 = Date.now();
     const id = ++rollId.current;
     roll(f.section, filters, count).then(
-      (ms) => {
+      async (ms) => {
+        // the cards keep spinning until their covers can be shown
+        await coversReady(ms);
         if (id !== rollId.current) return;
         later(Math.max(0, 1700 - (Date.now() - t0)), () => {
           if (ms.length === 0) {
@@ -521,6 +523,17 @@ function Opt(props: { on: boolean; onClick: () => void; children: ReactNode }) {
       {props.children}
     </button>
   );
+}
+
+/** Covers downloaded and decoded, so no card turns over to black. A slow or
+ *  broken one does not hold the roll for more than 5 s. */
+function coversReady(ms: Media[]): Promise<unknown> {
+  const load = (src: string) => {
+    const img = new Image();
+    img.src = src;
+    return img.decode().catch(() => {});
+  };
+  return Promise.race([Promise.all(ms.filter((m) => m.cover).map((m) => load(m.cover))), new Promise((r) => setTimeout(r, 5000))]);
 }
 
 function Card(props: { media: Media | null; rarity: Rarity; open: boolean; selected: boolean; rolling: boolean; index: number; onClick: () => void }) {
