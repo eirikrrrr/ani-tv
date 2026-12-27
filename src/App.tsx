@@ -2,7 +2,7 @@ import { Heart, SearchX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { genreLabel, type Media } from "./anilist";
 import { browse, byId, categoriesOf, explore, genresOf, SECTIONS, type Section } from "./catalog";
-import { allEpisodes, epLabel, firstEpisode, kindOf, nextEpisode, splitEpisode } from "./episodes";
+import { allEpisodes, epLabel, epShort, firstEpisode, kindOf, nextEpisode, splitEpisode } from "./episodes";
 import { Dock, Sidebar, TopBar, type ViewKind } from "./components/Chrome";
 import { Details, Empty, Hero, NowWatching, PosterGrid, Reveal, SectionTitle, WideRow, type Now } from "./components/Media";
 import { AddonsView } from "./components/Addons";
@@ -12,6 +12,10 @@ import { Picker, type PickTarget } from "./components/Picker";
 import { PlayerSession } from "./components/Player";
 import { DownloadsView } from "./components/Downloads";
 import { NotesView } from "./components/NotesView";
+import { ClipsView } from "./components/ClipsView";
+import { DownloadDialog } from "./components/DownloadDialog";
+import { useClipKeeper } from "./clips";
+import { pickFolder, useFolders } from "./folders";
 import { StatsView } from "./components/StatsView";
 import { AddMenu, LibraryNav, PlaylistView, QueuePanel, type EpisodeRef } from "./components/Library";
 import { useLibrary } from "./library";
@@ -23,14 +27,14 @@ import * as discord from "./discord";
 import { DEFAULT_CATALOGS, DEFAULT_PREFS, type Catalog, type Prefs, type Ranked, type Source } from "./sources";
 import { DEFAULT_LOOK, DEFAULT_PLAYBACK, toSaved, useStored, type DiscordSettings, type Look, type Playback, type Progress, type Saved, type Theme } from "./store";
 import * as resume from "./resume";
-import { offlineRanked, toOfflineRelease, useOffline } from "./offline";
+import { offlineRanked, releaseKey, toOfflineRelease, useOffline, type OfflineItem, type ResolveHint } from "./offline";
 import { search as searchSources, wantedFor } from "./sources";
 import { useRoom, type HostSync, type RoomPlay } from "./rooms";
 import { RoomView } from "./components/RoomView";
 import { RandomView } from "./components/RandomView";
 import type { Rarity } from "./random";
 import { emitTo, listen } from "@tauri-apps/api/event";
-import { t, tErr } from "./i18n";
+import { t, tErr, tn } from "./i18n";
 
 type View = { kind: ViewKind; id?: number; pid?: string };
 
@@ -83,16 +87,28 @@ export default function App() {
   // download queue: an episode queued without a release gets the same group
   // as last time, else the best match for the user's languages
   const resolveRelease = useCallback(
-    async (m: Saved, episode: number) => {
+    async (m: Saved, episode: number, hint: ResolveHint) => {
       const enabled = sources.filter((x) => x.enabled);
       if (enabled.length === 0) return null;
-      const res = await searchSources(enabled, wantedFor(m, episode), prefs);
-      const best = resume.bestFor(res.results.filter((r) => r.magnet || r.torrentUrl), resume.releasePickOf(m.id));
+      const res = await searchSources(enabled, wantedFor(m, episode), hint.resolution ? { ...prefs, resolution: hint.resolution } : prefs);
+      const usable = res.results.filter((r) => (r.magnet || r.torrentUrl) && !hint.tried.includes(releaseKey(r)));
+      // the resolution asked for, if there is any; the remembered release
+      // may be another one
+      const asked = hint.resolution ? usable.filter((r) => r.parsed.resolution === hint.resolution) : [];
+      const best =
+        resume.bestFor(asked.length ? asked : usable, resume.releasePickOf(m.id)) ??
+        // old seasons are often shared only as a whole: its file is picked
+        usable.find((r) => r.seeders !== 0);
       return best ? toOfflineRelease(best) : null;
     },
     [sources, prefs],
   );
-  const offline = useOffline(downloads, resolveRelease);
+  const offline = useOffline(downloads, resolveRelease, (x: OfflineItem) =>
+    setToast(t("{title} ya está en tu carpeta", { title: `${x.media.title} · ${epShort(x.media.id, x.episode)}` })),
+  );
+  const folders = useFolders(downloads);
+  useClipKeeper((c, ok) => setToast(ok ? t("Clip guardado: {name}", { name: c.name }) : t("No se pudo crear el clip {name}", { name: c.name })));
+  const [getting, setGetting] = useState<Media | null>(null);
   const [session, setSession] = useState<{ target: PickTarget; release: Ranked; key: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -274,6 +290,21 @@ export default function App() {
     });
   };
   const notify = useCallback((text: string) => setToast(text), []);
+  // a finished download being watched is not moved meanwhile
+  const playingFile = session?.release.source === "offline" ? session.release.url : null;
+  useEffect(() => {
+    if (!playingFile) return;
+    player.hold(playingFile);
+    return () => player.unhold(playingFile);
+  }, [playingFile]);
+  const chooseLibrary = async () => {
+    try {
+      const dir = await pickFolder(t("Carpeta para tus descargas"), folders?.library);
+      if (dir) setDownloads({ ...downloads, libraryDir: dir });
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e));
+    }
+  };
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2600);
@@ -425,6 +456,12 @@ export default function App() {
   };
 
   // ---- render -----------------------------------------------------------
+  /** a title known only by a note or a clip */
+  const savedOf = (id: number, title: string, cover: string | null): Saved =>
+    [...progress, ...favorites].find((x) => x.id === id) ?? {
+      id, title, cover: cover ?? "", banner: null, episodes: null,
+      siteUrl: "", year: null, format: kindOf(id) === "movie" ? "MOVIE" : null,
+    };
   let content: ReactNode;
   switch (view.kind) {
     case "home":
@@ -501,14 +538,17 @@ export default function App() {
         <NotesView
           notify={notify}
           onOpen={openDetail}
-          onPlay={(n, time) => {
-            const known = [...progress, ...favorites].find((x) => x.id === n.mediaId);
-            const media: Saved = known ?? {
-              id: n.mediaId, title: n.series, cover: n.cover ?? "", banner: null, episodes: null,
-              siteUrl: "", year: null, format: kindOf(n.mediaId) === "movie" ? "MOVIE" : null,
-            };
-            choose(media, n.episode, time);
-          }}
+          onPlay={(n, time) => choose(savedOf(n.mediaId, n.series, n.cover), n.episode, time)}
+        />
+      );
+      break;
+    case "clips":
+      content = (
+        <ClipsView
+          settings={downloads}
+          notify={notify}
+          onOpen={openDetail}
+          onScene={(c) => choose(savedOf(c.mediaId, c.series, c.cover), c.episode, c.start)}
         />
       );
       break;
@@ -569,7 +609,7 @@ export default function App() {
       content = <StatsView onOpen={openDetail} notify={notify} />;
       break;
     case "downloads":
-      content = <DownloadsView settings={downloads} onSettings={setDownloads} seeding={seeding} offline={offline} onPlay={(m, ep) => choose(m, ep)} onOpen={openDetail} />;
+      content = <DownloadsView settings={downloads} onSettings={setDownloads} seeding={seeding} offline={offline} folders={folders} notify={notify} onExplore={() => go({ kind: "explore" })} onPlay={(m, ep) => choose(m, ep)} onOpen={openDetail} />;
       break;
     case "addons":
       content = <AddonsView sources={sources} onSources={setSources} catalogs={catalogs} onCatalogs={setCatalogs} notify={notify} />;
@@ -614,6 +654,7 @@ export default function App() {
           onWatch={(m, ep) => choose(m, ep)}
           onFavorite={toggleFavorite}
           onMenu={(m, eps, at) => setMenu({ target: eps.map((episode) => ({ media: toSaved(m), episode })), at })}
+          onDownload={setGetting}
           offlineState={(ep) => offline.items.find((x) => x.media.id === view.id && x.episode === ep)?.state ?? null}
         />
       );
@@ -650,6 +691,7 @@ export default function App() {
           view={view.kind}
           onView={(k) => go({ kind: k })}
           progress={progress.slice(0, 8)}
+          pending={offline.items.filter((x) => x.state === "queued" || x.state === "downloading").length}
           onResume={(p) => choose(p, p.episode)}
           onOpen={openDetail}
           extra={
@@ -691,7 +733,8 @@ export default function App() {
           onDownload={(r) => {
             const n = offline.add([{ media: pick.media, episode: pick.episode, release: r }]);
             resume.rememberRelease(pick.media.id, r);
-            notify(n ? t("Episodio añadido a Descargas") : t("Ya está en Descargas"));
+            notify(n ? t("Añadido a Descargas") : t("Ya está en Descargas"));
+            if (pick.download) setPick(null);
           }}
           onSettings={() => {
             setPick(null);
@@ -699,6 +742,31 @@ export default function App() {
             setTimeout(() => document.getElementById("sources")?.scrollIntoView({ behavior: "smooth" }), 50);
           }}
           notify={notify}
+        />
+      )}
+      {getting && (
+        <DownloadDialog
+          media={getting}
+          watchedUpTo={progressOf(getting.id)?.episode ?? 0}
+          hasSources={sources.some((x) => x.enabled)}
+          usual={prefs.resolution}
+          folder={folders?.library ?? null}
+          state={(ep) => offline.items.find((x) => x.media.id === getting.id && x.episode === ep)?.state ?? null}
+          onDownload={(eps, resolution) => {
+            const n = offline.add(eps.map((episode) => ({ media: toSaved(getting), episode, resolution })));
+            notify(tn(n, "Añadido a Descargas", "{n} episodios añadidos a Descargas"));
+            setGetting(null);
+          }}
+          onChoose={(episode) => {
+            setPick({ media: toSaved(getting), episode, download: true });
+            setGetting(null);
+          }}
+          onFolder={chooseLibrary}
+          onSources={() => {
+            setGetting(null);
+            go({ kind: "addons" });
+          }}
+          onClose={() => setGetting(null)}
         />
       )}
       {session && (
@@ -726,8 +794,12 @@ export default function App() {
                 : null
           }
           onRepick={() => choose(session.target.media, session.target.episode)}
-          onOpened={(o) => seeding.claim(o.id)}
-          onRelease={(o) =>
+          onOpened={(o) => {
+            player.hold(o.id);
+            seeding.claim(o.id);
+          }}
+          onRelease={(o) => {
+            player.unhold(o.id);
             seeding.release({
               id: o.id,
               fileIdx: o.fileIdx,
@@ -735,8 +807,8 @@ export default function App() {
               series: session.target.media.title,
               episode: session.target.episode,
               cover: session.target.media.cover,
-            })
-          }
+            });
+          }}
           onEnd={() => {
             setSession(null);
             setNow(null);

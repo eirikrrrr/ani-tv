@@ -41,6 +41,8 @@ struct Live {
     tx: mpsc::UnboundedSender<String>,
     /// child window mpv draws into (Windows), 0 = own window
     host: isize,
+    /// what mpv plays (clips are cut from it)
+    url: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -61,10 +63,43 @@ pub struct EngineSettings {
     pub incoming: bool,
     #[serde(default)]
     pub upnp: bool,
+    /// the user's folder for finished downloads; empty = see `library_dir`
+    #[serde(default)]
+    pub library_dir: Option<String>,
+    /// where clips are saved; empty = Videos/Anime TV/Clips
+    #[serde(default)]
+    pub clips_dir: Option<String>,
+}
+
+fn chosen(d: &Option<String>) -> Option<PathBuf> {
+    d.as_deref().map(str::trim).filter(|d| !d.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+fn videos(app: &AppHandle) -> Result<PathBuf, String> {
+    let p = app.path();
+    p.video_dir().or_else(|_| p.home_dir()).map(|d| d.join("Anime TV")).map_err(|e| e.to_string())
+}
+
+/// The user's folder: the one they chose, else the download folder they
+/// had chosen before this setting existed, else Videos/Anime TV.
+pub(crate) fn library_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
+    chosen(&s.library_dir).or_else(|| chosen(&s.download_dir)).map_or_else(|| videos(app), Ok)
+}
+
+pub(crate) fn clips_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
+    chosen(&s.clips_dir).map_or_else(|| videos(app).map(|d| d.join("Clips")), Ok)
+}
+
+/// Is this file in the download folder or in the user's folder?
+pub(crate) fn inside_folders(app: &AppHandle, file: &std::path::Path, s: &EngineSettings) -> bool {
+    let Ok(file) = file.canonicalize() else { return false };
+    let dirs = [download_dir(app, s), library_dir(app, s)];
+    let inside = dirs.into_iter().flatten().filter_map(|d| d.canonicalize().ok()).any(|d| file.starts_with(d));
+    inside && file.is_file()
 }
 
 /// Where episodes are downloaded: the user's folder, else the app's cache.
-fn download_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
+pub(crate) fn download_dir(app: &AppHandle, s: &EngineSettings) -> Result<PathBuf, String> {
     Ok(match s.download_dir.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         Some(d) => PathBuf::from(d),
         None => app.path().app_cache_dir().map_err(|e| e.to_string())?.join("downloads"),
@@ -116,6 +151,11 @@ impl Player {
     pub fn engine(&self) -> Option<&Engine> {
         self.engine.get()
     }
+
+    /// What mpv is playing now.
+    pub fn playing_url(&self) -> Option<String> {
+        self.live.lock().ok()?.as_ref().map(|l| l.url.clone())
+    }
 }
 
 /// Pauses or resumes a torrent of the download queue.
@@ -134,27 +174,29 @@ pub fn local_file(path: String) -> Option<u64> {
 }
 
 /// Deletes a downloaded episode that is no longer in the engine. Only files
-/// inside the download folder can be deleted this way.
+/// inside the download folder or the user's folder can be deleted this way.
 #[tauri::command]
 pub fn local_delete(app: AppHandle, path: String, settings: EngineSettings) -> Result<(), String> {
-    let dir = download_dir(&app, &settings)?.canonicalize().map_err(|e| e.to_string())?;
     let file = match PathBuf::from(&path).canonicalize() {
         Ok(f) => f,
         Err(_) => return Ok(()), // already gone
     };
-    if !file.starts_with(&dir) || !file.is_file() {
+    if !local_video(&path) || !inside_folders(&app, &file, &settings) {
         return Err("solo se pueden borrar episodios de la carpeta de descargas".into());
     }
     std::fs::remove_file(&file).map_err(|e| e.to_string())?;
-    // an empty folder left by a pack goes too
-    if let Some(parent) = file.parent().filter(|p| *p != dir) {
-        let _ = std::fs::remove_dir(parent);
+    // the empty folders it leaves (a pack's, or title / season) go too
+    let roots: Vec<_> = [download_dir(&app, &settings), library_dir(&app, &settings)].into_iter().flatten().filter_map(|d| d.canonicalize().ok()).collect();
+    for parent in file.ancestors().skip(1).take(2) {
+        if roots.iter().any(|r| r == parent) || std::fs::remove_dir(parent).is_err() {
+            break;
+        }
     }
     Ok(())
 }
 
 /// Video files mpv may open from disk (downloaded episodes).
-fn local_video(url: &str) -> bool {
+pub(crate) fn local_video(url: &str) -> bool {
     const EXT: &[&str] = &["mkv", "mp4", "avi", "webm", "m4v", "mov", "ts", "wmv", "flv"];
     let p = std::path::Path::new(url);
     p.is_absolute()
@@ -180,14 +222,15 @@ pub fn engine_started(player: State<'_, Player>) -> bool {
 
 /// Stops a torrent (and deletes its files when asked).
 #[tauri::command]
-pub async fn play_close(player: State<'_, Player>, id: usize, delete_files: bool) -> Result<(), String> {
+pub async fn play_close(player: State<'_, Player>, clips: State<'_, crate::clips::Clips>, id: usize, delete_files: bool) -> Result<(), String> {
+    clips.wait_torrent(id).await;
     match player.engine.get() {
         Some(e) => e.close(id, delete_files).await.map_err(|e| e.to_string()),
         None => Ok(()),
     }
 }
 
-fn mpv_path(app: &AppHandle) -> PathBuf {
+pub(crate) fn mpv_path(app: &AppHandle) -> PathBuf {
     if cfg!(windows) {
         if let Ok(dir) = app.path().resource_dir() {
             let p = dir.join("mpv").join("mpv.exe");
@@ -203,6 +246,18 @@ fn mpv_path(app: &AppHandle) -> PathBuf {
         }
     }
     PathBuf::from("mpv")
+}
+
+/// No console window flashing by on Windows.
+pub(crate) fn no_console(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    #[cfg(not(windows))]
+    let _ = cmd;
 }
 
 /// Language codes mpv matches against track tags, for our language ids.
@@ -327,12 +382,7 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
         cmd.arg(format!("--slang={slang}"));
     }
     cmd.arg("--").arg(&args.url);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    no_console(&mut cmd);
     let child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
@@ -347,7 +397,7 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
     let pid = child.id();
     let (tx, rx) = mpsc::unbounded_channel();
     *player.mpv.lock().map_err(|e| e.to_string())? = Some(child);
-    *player.live.lock().map_err(|e| e.to_string())? = Some(Live { pid, info: args.info.clone(), tx, host });
+    *player.live.lock().map_err(|e| e.to_string())? = Some(Live { pid, info: args.info.clone(), tx, host, url: args.url.clone() });
     tauri::async_runtime::spawn(run_ipc(app.clone(), ipc, rx));
 
     if embedded {
@@ -430,7 +480,7 @@ pub fn player_info(player: State<'_, Player>) -> Value {
 
 /// Properties the controls may set or cycle. Anything else (notably `run`,
 /// `load-script`, `loadfile`…) is refused.
-const SETTABLE: &[&str] = &["pause", "volume", "mute", "sid", "aid", "sub-delay", "speed", "sub-visibility", "time-pos"];
+const SETTABLE: &[&str] = &["pause", "volume", "mute", "sid", "aid", "sub-delay", "speed", "sub-visibility", "time-pos", "ab-loop-a", "ab-loop-b"];
 
 fn allowed(cmd: &[Value]) -> bool {
     let name = |i: usize| cmd.get(i).and_then(Value::as_str).unwrap_or("");
@@ -496,11 +546,14 @@ pub async fn player_snapshot(app: AppHandle, player: State<'_, Player>) -> Resul
 /// A note's snapshot as a data URL, for the UI.
 #[tauri::command]
 pub fn note_image(app: AppHandle, name: String) -> Result<String, String> {
-    if !shot_name_ok(&name) {
+    Ok(format!("data:image/jpeg;base64,{}", base64(&read_shot(&app, &name)?)))
+}
+
+pub(crate) fn read_shot(app: &AppHandle, name: &str) -> Result<Vec<u8>, String> {
+    if !shot_name_ok(name) {
         return Err("captura no válida".into());
     }
-    let bytes = std::fs::read(shots_dir(&app)?.join(&name)).map_err(|_| "la captura ya no está".to_string())?;
-    Ok(format!("data:image/jpeg;base64,{}", base64(&bytes)))
+    std::fs::read(shots_dir(app)?.join(name)).map_err(|_| "la captura ya no está".to_string())
 }
 
 #[tauri::command]
@@ -568,6 +621,10 @@ const OBSERVED: &[&str] = &[
     "seeking",
     "sid",
     "aid",
+    "sub-delay",
+    // the picture's size as shown, for the clip frame
+    "dwidth",
+    "dheight",
 ];
 
 #[cfg(windows)]

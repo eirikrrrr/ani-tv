@@ -286,6 +286,8 @@ export function Details(props: {
   onFavorite: (m: Media) => void;
   /** where an episode is in the download list, if it is */
   offlineState?: (ep: number) => OfflineState | null;
+  /** open the download dialog */
+  onDownload?: (m: Media) => void;
 }) {
   const [m, setM] = useState<Media | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -345,7 +347,7 @@ export function Details(props: {
             <p className="line-clamp-5 max-w-[760px] text-[14.5px] leading-relaxed whitespace-pre-line text-white/70">
               {m.description}
             </p>
-            <div className="mt-1 flex items-center gap-3">
+            <div className="mt-1 flex flex-wrap items-center gap-3">
               <button
                 disabled={eps === 0}
                 onClick={() => props.onWatch(m, next)}
@@ -353,6 +355,11 @@ export function Details(props: {
               >
                 <Play size={17} fill="currentColor" /> {movie ? t("Ver película") : props.watchedUpTo > 0 && next !== all[0] ? t("Continuar · {episode}", { episode: epShort(m.id, next) }) : t("Ver episodio 1")}
               </button>
+              {props.onDownload && eps > 0 && (
+                <button onClick={() => props.onDownload!(m)} className="flex h-12 items-center gap-2 rounded-full bg-white/12 px-6 text-[16px] hover:bg-white/20">
+                  <HardDriveDownload size={18} className={all.some((ep) => props.offlineState?.(ep) === "done") ? "text-accent" : ""} /> {t("Descargar")}
+                </button>
+              )}
               <button
                 onClick={() => props.onFavorite(m)}
                 className="flex h-12 items-center gap-2 rounded-full bg-white/12 px-6 text-[16px] hover:bg-white/20"

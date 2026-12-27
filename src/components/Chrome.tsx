@@ -5,7 +5,7 @@ import "@fontsource/dotgothic16/400.css";
 import {
   Dices,
   Sparkles,
-  Compass, Download, Heart, Home, Moon, Play, Puzzle, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
+  Compass, Download, Heart, Home, Moon, Play, Puzzle, Scissors, Search, Settings, Sun, Tv, NotebookPen, BarChart3, ListVideo, Users } from "lucide-react";
 import { epShort, watchLabel } from "../episodes";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { fmtTime, fraction, usePositions, WATCHED_AT } from "../resume";
@@ -13,7 +13,7 @@ import type { DiscordStatus } from "../discord";
 import type { Progress, Theme } from "../store";
 import { t } from "../i18n";
 
-export type ViewKind = "home" | "explore" | "favorites" | "notes" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist" | "room" | "random";
+export type ViewKind = "home" | "explore" | "favorites" | "notes" | "clips" | "stats" | "downloads" | "addons" | "settings" | "detail" | "playlist" | "room" | "random";
 
 export function Logo() {
   return (
@@ -163,6 +163,7 @@ const NAV: { kind: ViewKind; label: string; icon: ReactNode }[] = [
   { kind: "explore", label: t("Explorar"), icon: <Compass size={19} /> },
   { kind: "favorites", label: t("Favoritos"), icon: <Heart size={19} /> },
   { kind: "notes", label: t("Notas"), icon: <NotebookPen size={19} /> },
+  { kind: "clips", label: t("Clips"), icon: <Scissors size={19} /> },
   { kind: "stats", label: t("Estadísticas"), icon: <BarChart3 size={19} /> },
   { kind: "room", label: t("Ver juntos"), icon: <Users size={19} /> },
 ];
@@ -180,6 +181,8 @@ export function Sidebar(props: {
   onOpen: (id: number) => void;
   /** the library section */
   extra?: ReactNode;
+  /** downloads waiting or running */
+  pending?: number;
 }) {
   const pos = usePositions();
   const item = (n: (typeof NAV)[number]) => {
@@ -194,6 +197,9 @@ export function Sidebar(props: {
       >
         {n.icon}
         {n.label}
+        {n.kind === "downloads" && !!props.pending && (
+          <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-[11.5px] font-semibold text-white">{props.pending}</span>
+        )}
         {on && <span className="size-1.5 rounded-full bg-accent" />}
       </button>
     );

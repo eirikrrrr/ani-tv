@@ -1,10 +1,11 @@
 // "Notas": every note, grouped by series and episode. A time (the note's
 // own, or one written in its text) opens that episode at that moment.
 
-import { Copy, NotebookPen, Pencil, Play, Search, Trash2 } from "lucide-react";
+import { Copy, FolderDown, NotebookPen, Pencil, Play, Search, Trash2 } from "lucide-react";
 import { epLabel, watchLabel } from "../episodes";
 import { useMemo, useState } from "react";
 import { episodeNotes, toMarkdown, useNotes, type Note } from "../notes";
+import { ExportNotes } from "./ExportNotes";
 import { Empty } from "./Media";
 import { EditBox, NoteImage, NoteText, TimeChip } from "./NotesPanel";
 import { t, tn } from "../i18n";
@@ -20,6 +21,7 @@ export function NotesView(props: {
   const { notes, update, remove } = useNotes();
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const groups = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -70,7 +72,11 @@ export function NotesView(props: {
         <button onClick={copy} className="flex h-11 items-center gap-2 rounded-full bg-panel px-4 text-[14.5px] shadow-soft hover:text-accent">
           <Copy size={16} /> {t("Copiar como Markdown")}
         </button>
+        <button onClick={() => setExporting(true)} className="flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[14.5px] font-medium text-white shadow-soft">
+          <FolderDown size={17} /> {t("Exportar")}
+        </button>
       </div>
+      {exporting && <ExportNotes notes={notes} onClose={() => setExporting(false)} />}
 
       {groups.length === 0 && <p className="text-muted">{t("Ninguna nota contiene «{q}».", { q })}</p>}
 

@@ -143,6 +143,9 @@ alimentan la tienda. Solo se incluye el catálogo oficial de Stremio; puedes añ
 - [x] **alpha.13**: enviar a la smart TV (DLNA)
 - [x] **alpha.14**: rooms para ver con amigos en la red local
 - [x] Películas y series además de anime (catálogo Cinemeta), también en *Aleatorio*
+- [x] Clips desde el reproductor: vídeo, GIF, WebP o MP3, encuadre, velocidad, límite de tamaño, galería y unión
+- [x] Cola de descargas desde cada ficha, con los archivos terminados bien nombrados en tu carpeta
+- [x] Exportar las notas como sitio web sin conexión, Markdown o .zip
 - [ ] Chromecast e invitados por navegador en las rooms (ffmpeg) · rooms por internet
 - [ ] Sincronizar progreso con AniList / MAL, avisos de episodios nuevos
 - [ ] Instaladores firmados y actualización automática · builds para Linux y macOS

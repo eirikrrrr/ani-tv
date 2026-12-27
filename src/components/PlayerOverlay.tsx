@@ -8,10 +8,12 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { epLabel } from "../episodes";
 import {
   ArrowLeft, AudioLines, Camera, Captions, Cast, Check, CheckCircle2, Download, Loader2, Maximize, Minimize, NotebookPen, Pause, Play,
-  RotateCcw, RotateCw, SkipForward, Upload, Users, Volume1, Volume2, VolumeX,
+  RotateCcw, RotateCw, Scissors, SkipForward, Upload, Users, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { episodeNotes, snapshot, useNotes } from "../notes";
 import { NotesPanel } from "./NotesPanel";
+import { ClipEditor, clampRange, CropFrame, specFrom, useClipPrefs, type Range } from "./ClipEditor";
+import { clipName, preciseTime, useClips } from "../clips";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import * as player from "../player";
 import type { MpvEvent, PlayerAction, PlayerInfo, Stats } from "../player";
@@ -31,6 +33,9 @@ type Mpv = {
   eof: boolean;
   seeking: boolean;
   tracks: Track[];
+  subDelay: number;
+  width: number;
+  height: number;
 };
 
 const INITIAL: Mpv = {
@@ -45,6 +50,9 @@ const INITIAL: Mpv = {
   eof: false,
   seeking: false,
   tracks: [],
+  subDelay: 0,
+  width: 0,
+  height: 0,
 };
 
 function reduce(s: Mpv, e: MpvEvent): Mpv {
@@ -73,6 +81,12 @@ function reduce(s: Mpv, e: MpvEvent): Mpv {
       return { ...s, seeking: !!d };
     case "track-list":
       return { ...s, tracks: Array.isArray(d) ? (d as Track[]) : [] };
+    case "sub-delay":
+      return { ...s, subDelay: typeof d === "number" ? d : 0 };
+    case "dwidth":
+      return { ...s, width: typeof d === "number" ? d : 0 };
+    case "dheight":
+      return { ...s, height: typeof d === "number" ? d : 0 };
     default:
       return s;
   }
@@ -142,11 +156,59 @@ export default function PlayerOverlay() {
       const image = await snapshot();
       notesApi.add({ mediaId: info.mediaId, series: info.series, cover: info.cover, episode: info.episode, time: state.current.timePos, text: "", image });
       flash(t("Captura guardada en notas"));
+      setClip(null);
       setNotesOpen(true);
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e));
     } finally {
       setSnapping(false);
+    }
+  };
+  // clips: the stretch being chosen (null = editor closed)
+  const clipsApi = useClips();
+  const [clipPrefs, setClipPrefs] = useClipPrefs();
+  const [clip, setClip] = useState<Range | null>(null);
+  const myClips = info ? clipsApi.clips.filter((c) => c.mediaId === info.mediaId && c.episode === info.episode && Date.now() - c.createdAt < 6 * 3600_000).slice(0, 5) : [];
+  const lastSeconds = (n: number): Range => {
+    const now = state.current.timePos ?? 0;
+    // at the very beginning there is nothing behind: look ahead
+    return clampRange(now < 3 ? { start: now, end: now + n } : { start: now - n, end: now }, state.current.duration);
+  };
+  const openClip = () => {
+    setMenu(null);
+    setNotesOpen(false);
+    setClip((c) => (c ? null : lastSeconds(30)));
+  };
+  const setEdge = (which: "start" | "end") => {
+    const now = state.current.timePos;
+    if (now == null) return;
+    setNotesOpen(false);
+    setClip((c) => {
+      const len = c ? c.end - c.start : 15;
+      const r = which === "start" ? { start: now, end: c && c.end > now ? c.end : now + len } : { start: c && c.start < now ? c.start : now - len, end: now };
+      return clampRange(r, state.current.duration);
+    });
+    flash(which === "start" ? t("Inicio del clip: {time}", { time: preciseTime(now) }) : t("Final del clip: {time}", { time: preciseTime(now) }));
+  };
+  /** the last 30 seconds, saved without asking anything */
+  const quickClip = async () => {
+    if (!info || state.current.timePos == null) return;
+    const r = lastSeconds(30);
+    const on = (type: Track["type"]) => state.current.tracks.find((x) => x.type === type && x.selected)?.id ?? null;
+    try {
+      await clipsApi.make(info, specFrom(clipPrefs, r, on("audio"), on("sub"), state.current.subDelay), clipName(info, r.start));
+      flash(t("Guardando los últimos {n} segundos en Clips", { n: Math.round(r.end - r.start) }));
+    } catch (e) {
+      flash(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const loopClip = (r: Range | null) => {
+    player.cmd("set_property", "ab-loop-a", r ? r.start : "no");
+    player.cmd("set_property", "ab-loop-b", r ? r.end : "no");
+    if (r) {
+      const now = state.current.timePos;
+      if (now == null || now < r.start || now > r.end) player.cmd("seek", r.start, "absolute+exact");
+      player.cmd("set_property", "pause", false);
     }
   };
   const roomSend = (kind: "react" | "chat", value: string) => emitTo("main", "room-send", { kind, value }).catch(() => {});
@@ -197,7 +259,7 @@ export default function PlayerOverlay() {
   }, []);
   const started = s.timePos != null;
   const loading = !started || s.waiting || (s.seeking && s.waiting);
-  const keepShown = s.pause || menu != null || !started || s.eof || notesOpen;
+  const keepShown = s.pause || menu != null || !started || s.eof || notesOpen || clip != null;
   const visible = shown || keepShown;
 
   // ---- commands -----------------------------------------------------------
@@ -264,13 +326,25 @@ export default function PlayerOverlay() {
         player.cmd("cycle", "sub-visibility");
         break;
       case "b":
+        setClip(null);
         setNotesOpen((o) => !o);
+        break;
+      case "r":
+        if (shift) quickClip();
+        else openClip();
+        break;
+      case "i":
+        setEdge("start");
+        break;
+      case "o":
+        setEdge("end");
         break;
       case "s":
         snapRef.current();
         break;
       case "Escape":
         if (menu) setMenu(null);
+        else if (clip) setClip(null);
         else if (notesOpen) setNotesOpen(false);
         else if (full) toggleFull();
         else back();
@@ -539,6 +613,59 @@ export default function PlayerOverlay() {
         />
       )}
 
+      {/* clip editor */}
+      {clip && info && (
+        <>
+          {clipPrefs.format !== "mp3" && <CropFrame video={s.width ? { w: s.width, h: s.height } : null} aspect={clipPrefs.aspect} focus={clipPrefs.focus} />}
+          <ClipEditor
+            className="notes-panel absolute top-24 right-4 bottom-32 w-[380px] max-w-[calc(100vw-2rem)]"
+            prefs={clipPrefs}
+            onPrefs={setClipPrefs}
+            range={clip}
+            onRange={setClip}
+            now={s.timePos}
+            duration={s.duration}
+            video={s.width ? { w: s.width, h: s.height } : null}
+            audios={audios.map((x) => ({ id: x.id, label: trackLabel(x) }))}
+            audio={audios.find((x) => x.selected)?.id ?? null}
+            subs={subs.find((x) => x.selected)?.id ?? null}
+            subDelay={s.subDelay}
+            defaultName={clipName(info, clip.start)}
+            onSeek={(v) => player.cmd("seek", v, "absolute+exact")}
+            onLoop={loopClip}
+            paused={s.pause}
+            onPause={togglePause}
+            onSave={async (spec, name) => {
+              await clipsApi.make(info, spec, name);
+              flash(t("Creando el clip: puedes seguir viendo"));
+            }}
+            onClose={() => setClip(null)}
+          >
+            {myClips.length > 0 && (
+              <div className="mt-5 border-t border-white/10 pt-3">
+                <p className="mb-1.5 text-[12px] font-medium text-white/55">{t("Clips recientes")}</p>
+                {myClips.map((c) => (
+                  <div key={c.id} className="py-1.5 text-[13px]">
+                    <p className="flex items-center gap-2">
+                      {c.state === "making" ? <Loader2 size={13} className="shrink-0 animate-spin text-accent" /> : c.state === "done" ? <Check size={13} className="shrink-0 text-emerald-400" /> : <span className="text-amber-400">!</span>}
+                      <span className="min-w-0 flex-1 truncate" title={c.error ?? c.name}>
+                        {c.name}
+                      </span>
+                      <span className="text-white/45 uppercase">{c.format}</span>
+                    </p>
+                    {c.state === "making" && (
+                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/15">
+                        <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.max(0, clipsApi.progress[c.id] ?? 0) * 100}%` }} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </ClipEditor>
+        </>
+      )}
+
       {/* bottom controls */}
       <div className={`player-fade absolute inset-x-0 bottom-0 ${visible ? "" : "player-hidden"}`}>
         <div className="pointer-events-none bg-gradient-to-t from-black/90 via-black/55 to-transparent px-6 pt-20 pb-5 *:pointer-events-auto">
@@ -548,6 +675,7 @@ export default function PlayerOverlay() {
             cached={s.cacheTime}
             onSeek={seekTo}
             marks={myNotes.filter((n) => n.time != null).map((n) => ({ time: n.time!, text: n.text }))}
+            clip={clip}
           />
           <div className="mt-2 flex items-center gap-1">
             <CtrlButton title={s.pause ? t("Reproducir (espacio)") : t("Pausa (espacio)")} onClick={togglePause} big>
@@ -620,7 +748,17 @@ export default function PlayerOverlay() {
               <CtrlButton title={t("Captura a notas (S)")} onClick={() => snapRef.current()}>
                 <Camera size={20} className={snapping ? "animate-pulse" : ""} />
               </CtrlButton>
-              <CtrlButton title={t("Notas (B)")} onClick={() => setNotesOpen((o) => !o)} active={notesOpen}>
+              <CtrlButton title={t("Crear clip (R) · Mayús+R: los últimos 30 s")} onClick={openClip} active={clip != null}>
+                <Scissors size={20} />
+              </CtrlButton>
+              <CtrlButton
+                title={t("Notas (B)")}
+                onClick={() => {
+                  setClip(null);
+                  setNotesOpen((o) => !o);
+                }}
+                active={notesOpen}
+              >
                 <span className="relative">
                   <NotebookPen size={20} />
                   {myNotes.length > 0 && (
@@ -707,6 +845,8 @@ function Seekbar(props: {
   onSeek: (t: number) => void;
   /** the episode's notes, as dots over the bar */
   marks: { time: number; text: string }[];
+  /** the stretch chosen for a clip */
+  clip: Range | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -744,6 +884,9 @@ function Seekbar(props: {
       <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/20 transition-[height] group-hover:h-1.5">
         <div className="absolute inset-y-0 left-0 bg-white/35" style={{ width: `${Math.max(cached, played) * 100}%` }} />
         <div className="absolute inset-y-0 left-0 bg-accent" style={{ width: `${played * 100}%` }} />
+        {props.clip && d > 0 && (
+          <div className="absolute inset-y-0 min-w-1 bg-amber-300" style={{ left: `${(props.clip.start / d) * 100}%`, width: `${((props.clip.end - props.clip.start) / d) * 100}%` }} />
+        )}
       </div>
       {d > 0 &&
         props.marks.map((m, i) => (

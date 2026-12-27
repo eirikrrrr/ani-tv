@@ -62,6 +62,10 @@ export type DownloadSettings = {
   consent: string | null;
   /** download queue: episodes downloading at once */
   offlineAtOnce: number;
+  /** the user's folder: finished downloads go there; empty = Videos/Anime TV */
+  libraryDir: string;
+  /** empty = Videos/Anime TV/Clips */
+  clipsDir: string;
 };
 export const DEFAULT_DOWNLOADS: DownloadSettings = {
   dir: "",
@@ -73,6 +77,8 @@ export const DEFAULT_DOWNLOADS: DownloadSettings = {
   upnp: false,
   consent: null,
   offlineAtOnce: 2,
+  libraryDir: "",
+  clipsDir: "",
 };
 /** Settings saved by older versions lack the new fields. */
 export const normalizeDownloads = (s: Partial<DownloadSettings> | null | undefined): DownloadSettings => ({
@@ -94,15 +100,17 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
   }
 }
 
-/** Tries each source in order (.torrent link first, then the magnet). */
-const engineSettings = (s: DownloadSettings) => ({
+export const engineSettings = (s: DownloadSettings) => ({
   downloadDir: s.dir || null,
   uploadKib: s.uploadKib,
   downloadKib: s.downloadKib,
   incoming: sharingAllowed(s) && s.incoming,
   upnp: sharingAllowed(s) && s.incoming && s.upnp,
+  libraryDir: s.libraryDir || null,
+  clipsDir: s.clipsDir || null,
 });
 
+/** Tries each source in order (.torrent link first, then the magnet). */
 export async function open(sources: string[], fileIdx: number | null, mediaId: number, ep: number, s: DownloadSettings) {
   // a film is the largest video of its torrent
   const { season, n } = splitEpisode(mediaId, ep);
@@ -133,6 +141,12 @@ export const keepFiles = (paths: string[]) => {
   keptFiles.clear();
   paths.forEach((p) => keptFiles.add(p));
 };
+// What the player has open (a torrent's id, a file's path): a finished
+// download waits for it before leaving the engine or moving.
+const held = new Set<number | string>();
+export const hold = (x: number | string) => void held.add(x);
+export const unhold = (x: number | string) => void held.delete(x);
+export const isHeld = (x: number | string) => held.has(x);
 const opened = new Map<number, string | null>();
 
 /** Stops a torrent. `force`: also one the download list pinned. */

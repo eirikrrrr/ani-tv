@@ -145,6 +145,9 @@ store. Only the official Stremio catalogue is included; you can add others by UR
 - [x] **alpha.13** — cast to smart TVs (DLNA)
 - [x] **alpha.14** — watch-together rooms on the local network
 - [x] Films and series besides anime (Cinemeta catalogue), also in *Random*
+- [x] Clips from the player: video, GIF, WebP or MP3, reframing, speed, size limit, gallery and joining
+- [x] Download queue from each title's page, with finished files tidily named in your own folder
+- [x] Export notes as an offline website, Markdown or a .zip
 - [ ] Chromecast and browser guests in rooms (ffmpeg) · rooms over the internet
 - [ ] AniList / MAL progress sync, new-episode notifications
 - [ ] Code-signed installers and auto-update · Linux & macOS builds

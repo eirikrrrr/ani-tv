@@ -4,6 +4,8 @@
 use std::sync::Mutex;
 
 mod cast;
+mod clips;
+mod folders;
 mod player;
 mod room;
 
@@ -131,9 +133,12 @@ async fn addon_catalog(url: String) -> Result<Vec<CatalogEntry>, String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .manage(player::Player::default())
         .manage(room::Rooms::default())
+        .manage(clips::Clips::default())
+        .manage(folders::Exported::default())
         .invoke_handler(tauri::generate_handler![
             discord_connect,
             discord_set,
@@ -154,6 +159,17 @@ pub fn run() {
             player::note_image_delete,
             player::local_file,
             player::local_delete,
+            clips::clip_make,
+            clips::clip_join,
+            clips::clip_cancel,
+            clips::clip_files,
+            clips::clip_delete,
+            clips::clip_rename,
+            folders::folders,
+            folders::folder_open,
+            folders::library_place,
+            folders::notes_export,
+            folders::export_open,
             cast::cast_discover,
             cast::cast_play,
             cast::cast_cmd,
@@ -191,6 +207,7 @@ pub fn run() {
             // leave no stale "Watching …" in Discord when the app closes
             if let RunEvent::Exit = event {
                 player::shutdown(&app.state::<player::Player>());
+                app.state::<clips::Clips>().shutdown();
                 if let Ok(mut slot) = app.state::<AppState>().discord.lock() {
                     if let Some(mut d) = slot.take() {
                         d.disconnect();

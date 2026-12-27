@@ -17,7 +17,7 @@ import { t, tErr, tn } from "../i18n";
  * beginning; missing = where it was left). `auto` = pick the release on its
  * own (the next episode): the same group as last time, else the best one.
  */
-export type PickTarget = { media: Saved; episode: number; start?: number | null; auto?: boolean };
+export type PickTarget = { media: Saved; episode: number; start?: number | null; auto?: boolean; /** choosing what to download, not to watch */ download?: boolean };
 
 function Badge(props: { children: ReactNode; strong?: boolean; title?: string }) {
   return (
@@ -32,7 +32,7 @@ function Badge(props: { children: ReactNode; strong?: boolean; title?: string })
   );
 }
 
-function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy: () => void; onDownload?: () => void }) {
+function Row(props: { r: Ranked; sourceName: string; onPlay: (() => void) | null; onCopy: () => void; onDownload?: () => void }) {
   const { r } = props;
   const p = r.parsed;
   const subs = p.raw ? "RAW" : p.subs.length ? p.subs.map(langShort).join("·") : "?";
@@ -82,13 +82,15 @@ function Row(props: { r: Ranked; sourceName: string; onPlay: () => void; onCopy:
       >
         <Copy size={17} />
       </button>
-      <button
-        onClick={props.onPlay}
-        title={t("Ver este")}
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white transition-transform hover:scale-105"
-      >
-        <Play size={17} fill="currentColor" />
-      </button>
+      {props.onPlay && (
+        <button
+          onClick={props.onPlay}
+          title={t("Ver este")}
+          className="grid size-11 shrink-0 place-items-center rounded-full bg-accent text-white transition-transform hover:scale-105"
+        >
+          <Play size={17} fill="currentColor" />
+        </button>
+      )}
     </div>
   );
 }
@@ -110,7 +112,8 @@ export function Picker(props: {
   const [res, setRes] = useState<SearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   // where this episode was left (not when a note asks for its own moment)
-  const resumable = props.target.start == null ? resume.resumeAt(media.id, episode) : null;
+  const downloading = !!props.target.download;
+  const resumable = props.target.start == null && !downloading ? resume.resumeAt(media.id, episode) : null;
   const [fromStart, setFromStart] = useState(false);
   const startFor = () => (resumable != null ? (fromStart ? 0 : null) : (props.target.start ?? null));
   const play = (r: Ranked | null) => props.onPlay(r, startFor());
@@ -201,7 +204,7 @@ export function Picker(props: {
               key={(r.infoHash ?? r.title) + i}
               r={r}
               sourceName={nameOf(r.source)}
-              onPlay={() => play(r)}
+              onPlay={downloading ? null : () => play(r)}
               onDownload={props.onDownload && (r.magnet || r.torrentUrl) ? () => props.onDownload!(r) : undefined}
               onCopy={() => copy(r)}
             />
@@ -252,10 +255,12 @@ export function Picker(props: {
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
         <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
-          <span>{t("«Ver» descarga el episodio por partes y lo abre en el reproductor en cuanto hay suficiente.")}</span>
-          <button onClick={() => play(null)} className="shrink-0 hover:text-accent">
-            {t("Marcar sin fuente")}
-          </button>
+          <span>{downloading ? t("Elige la versión que quieres: se añade a la cola y no hace falta que la veas.") : t("«Ver» descarga el episodio por partes y lo abre en el reproductor en cuanto hay suficiente.")}</span>
+          {!downloading && (
+            <button onClick={() => play(null)} className="shrink-0 hover:text-accent">
+              {t("Marcar sin fuente")}
+            </button>
+          )}
         </footer>
       </div>
     </div>
