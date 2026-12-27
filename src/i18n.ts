@@ -64,6 +64,7 @@ const ERR_PATTERNS: [RegExp, string][] = [
   [/^torrent (\d+) no encontrado$/, "torrent $1 not found"],
   [/^URL no válida: (.+)$/, "invalid URL: $1"],
   [/^respuesta no válida: (.+)$/, "invalid answer: $1"],
+  [/^este addon no cubre este título; solo acepta: (.+)$/, "this addon does not cover this title; it only takes: $1"],
   [/^HTTP (\d+): revisa la API key$/, "HTTP $1: check the API key"],
   [/^Discord no está abierto o no responde \((.+)\)$/, "Discord is not open or not answering ($1)"],
   [/^Discord rechazó la actualización \((.+)\)$/, "Discord rejected the update ($1)"],

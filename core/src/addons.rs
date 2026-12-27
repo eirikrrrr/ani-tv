@@ -336,6 +336,18 @@ fn imdb_candidates(imdb: &str, t: &Target) -> Vec<(String, String)> {
     vec![("series".into(), format!("{imdb}:{}:{}", t.season.unwrap_or(1), t.episode.unwrap_or(1)))]
 }
 
+impl StreamSupport {
+    /// What it takes, for people: "movie, series (tt, kitsu)".
+    fn accepts(&self) -> String {
+        let list = |v: &[String]| v.iter().take(8).map(|s| s.chars().take(20).collect::<String>()).collect::<Vec<_>>().join(", ");
+        let types = if self.types.is_empty() { "*".into() } else { list(&self.types) };
+        match &self.id_prefixes {
+            Some(p) => format!("{types} ({})", list(p)),
+            None => types,
+        }
+    }
+}
+
 /// The first candidate this addon understands.
 pub fn pick(support: &StreamSupport, cands: &[(String, String)]) -> Option<(String, String)> {
     cands
@@ -495,7 +507,7 @@ pub async fn streams(
         TitleId::Imdb(id) => imdb_candidates(id, target),
     };
     let Some((ty, id)) = pick(support, &cands) else {
-        return Err(Error::Feed("este addon no reconoce la serie (no hay un id compatible)".into()));
+        return Err(Error::Unsupported(support.accepts()));
     };
     let id_enc: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect::<String>().replace("%3A", ":");
     let anime = matches!(target.id, TitleId::Anilist(_));
@@ -574,7 +586,9 @@ mod tests {
         assert_eq!(pick(&imdb_only, &c), Some(("series".into(), "tt22248376:1:5".into())));
         let anime_type = StreamSupport { types: vec!["anime".into()], id_prefixes: Some(vec!["mal".into()]) };
         assert_eq!(pick(&anime_type, &c), Some(("anime".into(), "mal:52991:5".into())));
+        assert_eq!(kitsu_only.accepts(), "series (kitsu)");
         let movies = StreamSupport { types: vec!["movie".into()], id_prefixes: None };
+        assert_eq!(movies.accepts(), "movie");
         assert_eq!(pick(&movies, &c), None);
 
         let m = Target { id: TitleId::Anilist(1), season: None, episode: None, movie: true };

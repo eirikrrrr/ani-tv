@@ -50,7 +50,19 @@ pub fn config_write(app: AppHandle, text: String) -> Result<(), String> {
 #[tauri::command]
 pub fn config_open(app: AppHandle) -> Result<(), String> {
     let p = file(&app)?;
+    // on Linux .json often belongs to the browser: use the text editor
+    if cfg!(target_os = "linux") && open_in_editor(&p) {
+        return Ok(());
+    }
     // on Windows .json often has no program assigned: Notepad always works
     let with = cfg!(windows).then_some("notepad.exe");
     app.opener().open_path(p.to_string_lossy(), with).map_err(|e| e.to_string())
+}
+
+/// Opens it with the desktop's program for plain text; false = there is none.
+fn open_in_editor(p: &std::path::Path) -> bool {
+    use std::process::Command;
+    let Ok(out) = Command::new("xdg-mime").args(["query", "default", "text/plain"]).output() else { return false };
+    let editor = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    !editor.is_empty() && Command::new("gtk-launch").arg(editor).arg(p).status().is_ok_and(|s| s.success())
 }

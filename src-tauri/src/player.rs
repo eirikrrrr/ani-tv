@@ -388,7 +388,12 @@ pub async fn play_launch(app: AppHandle, player: State<'_, Player>, args: Launch
         Err(e) => {
             destroy_host(&app, host);
             return Err(if e.kind() == std::io::ErrorKind::NotFound {
-                "no se encontró el reproductor mpv".to_string()
+                if cfg!(target_os = "linux") {
+                    "no se encontró el reproductor mpv: instálalo con el gestor de paquetes de tu distribución (paquete «mpv»)"
+                } else {
+                    "no se encontró el reproductor mpv"
+                }
+                .to_string()
             } else {
                 format!("no se pudo abrir mpv: {e}")
             });

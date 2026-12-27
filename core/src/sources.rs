@@ -118,6 +118,8 @@ pub enum Error {
     Url(String),
     Http(String),
     Feed(String),
+    /// the addon works, but not for this title
+    Unsupported(String),
 }
 
 impl std::fmt::Display for Error {
@@ -126,6 +128,7 @@ impl std::fmt::Display for Error {
             Error::Url(e) => write!(f, "URL no válida: {e}"),
             Error::Http(e) => write!(f, "{e}"),
             Error::Feed(e) => write!(f, "respuesta no válida: {e}"),
+            Error::Unsupported(e) => write!(f, "este addon no cubre este título; solo acepta: {e}"),
         }
     }
 }
