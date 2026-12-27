@@ -24,6 +24,8 @@ getrandom = "0.3"
 url = "2"
 # rooms: UDP discovery socket with SO_REUSEADDR / broadcast
 socket2 = "0.6"
+# exported notes in one file
+zip = { version = "4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
